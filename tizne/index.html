@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tizne</title>
+<meta name="claude:search" content="Tizne is a small turn-based puzzle game in Spanish. You guide a soot creature across a sunny patio; every step moves the day on (morning, noon, evening, night), shadows swing round, and each turn must end in the dark. 20 levels, a daily garden and random gardens, with hints and undo. Illustrated terracotta courtyard under a changing sky. Also called: shadow puzzle, juego de sombras, rompecabezas por turnos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700&family=Sansita:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-phase="3">
+<main>
+  <section class="play">
+    <header>
+      <h1>Tizne</h1>
+      <p id="where"></p>
+      <p id="count" aria-live="polite"></p>
+    </header>
+    <div class="stage">
+      <canvas id="board" tabindex="0" role="img" aria-label="Patio visto desde arriba. Muévete con las flechas y espera con la barra espaciadora."></canvas>
+      <div id="won" role="dialog" aria-labelledby="wonT" hidden>
+        <div id="wonM" class="moons"></div>
+        <h2 id="wonT"></h2>
+        <p id="wonP"></p>
+        <div class="row"><button id="again">Repetir</button><button id="next" class="main">Siguiente</button></div>
+      </div>
+    </div>
+    <div class="row tools">
+      <button id="wait">Esperar</button><button id="undo">Deshacer</button><button id="reset">Reiniciar</button><button id="hint">Pista</button>
+    </div>
+    <p id="tip"></p>
+  </section>
+  <aside>
+    <h2>Que no te dé el sol</h2>
+    <p>Cada paso adelanta el día. Termina todos los turnos en sombra y llega a la madriguera. Los puntos oscuros marcan dónde habrá sombra en el turno siguiente.</p>
+    <div id="peek" class="row" role="group" aria-label="Ver las sombras de otro momento del día"></div>
+    <p class="small">Mantén pulsado un momento del día para ver sus sombras.</p>
+    <h2>Patios</h2>
+    <div id="levels"></div>
+    <div class="row"><button id="daily">Patio del día</button><button id="random">Al azar</button><button id="sound" aria-pressed="true">Sonido: sí</button></div>
+    <p class="small">Se mueve deslizando el dedo, tocando una casilla o con las flechas. Teclado: espacio espera, Z deshace, R reinicia.</p>
+  </aside>
+</main>
+<script src="js/core.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

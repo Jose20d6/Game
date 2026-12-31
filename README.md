@@ -1,13 +1,25 @@
-# Tizne
+# Faro Hondo
 
-Rompecabezas por turnos. Eres un bicho de hollín en un patio soleado: cada paso adelanta el día
-(mañana, mediodía, tarde, noche), las sombras giran y hay que terminar cada turno a oscuras.
+Juego de exploración submarina en pixel art. La lente del faro se rompió y cayó al fondo: baja, reúne
+los cuatro fragmentos y vuelve a encenderlo. Cada fragmento da un color nuevo a tu linterna, y cada
+color cambia cómo reacciona el mar.
 
-Para jugar, abre `index.html` en el navegador. No hay que instalar ni compilar nada.
+Para jugar, abre `index.html`. No hay que instalar ni compilar nada.
 
-- `js/core.js`: reglas, solver y generador de niveles
-- `js/levels.js`: los 20 niveles (generado)
-- `js/draw.js`: dibujo en canvas
-- `js/game.js`: partida, controles, sonido y progreso
-- `node tools/probar.js`: comprueba las reglas y que todos los niveles tengan solución
-- `node tools/generar.js`: vuelve a crear los niveles (tarda alrededor de un minuto)
+| Acción | Teclado y ratón | Táctil |
+| --- | --- | --- |
+| Nadar | WASD o flechas | arrastra en la pantalla |
+| Arpón | clic o J | botón Arpón |
+| Color de la luz | Q, rueda o 1-4 | botones de color |
+| Impulso | espacio o Mayúsculas | botón Impulso |
+| Usar, mapa, pausa | E, M, Esc | botones |
+
+- `js/world.js`: generación del mundo (sin dibujo)
+- `js/pixel.js`, `js/sprites.js`: escultor de pixel art y todos los sprites
+- `js/render.js`: terreno, agua, plantas y luz
+- `js/game.js`: buceadora, criaturas, jefa y progreso
+- `js/audio.js`, `js/ui.js`: sonido, menús y controles
+- `node tools/probar.js`: comprueba que el mundo se puede completar
+- `node tools/jugar.js`: un bot juega la partida entera (necesita Playwright)
+
+El prototipo anterior, Tizne, sigue en `tizne/`.

@@ -2,48 +2,47 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Tizne</title>
-<meta name="claude:search" content="Tizne is a small turn-based puzzle game in Spanish. You guide a soot creature across a sunny patio; every step moves the day on (morning, noon, evening, night), shadows swing round, and each turn must end in the dark. 20 levels, a daily garden and random gardens, with hints and undo. Illustrated terracotta courtyard under a changing sky. Also called: shadow puzzle, juego de sombras, rompecabezas por turnos.">
+<title>Faro Hondo</title>
+<meta name="claude:search" content="Faro Hondo is a pixel art underwater exploration game in Spanish. You dive from a dark lighthouse to recover its broken lens; each fragment gives your lamp a new colour that opens paths, calms or hides you from sea creatures. Oxygen, mining, equipment upgrades, four zones, letters to find, a map and a final boss. Sunset island above, glowing caves below. Also called: metroidvania, juego de buceo, diving roguelite, submarine adventure.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700&family=Sansita:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-phase="3">
-<main>
-  <section class="play">
-    <header>
-      <h1>Tizne</h1>
-      <p id="where"></p>
-      <p id="count" aria-live="polite"></p>
-    </header>
-    <div class="stage">
-      <canvas id="board" tabindex="0" role="img" aria-label="Patio visto desde arriba. Muévete con las flechas y espera con la barra espaciadora."></canvas>
-      <div id="won" role="dialog" aria-labelledby="wonT" hidden>
-        <div id="wonM" class="moons"></div>
-        <h2 id="wonT"></h2>
-        <p id="wonP"></p>
-        <div class="row"><button id="again">Repetir</button><button id="next" class="main">Siguiente</button></div>
-      </div>
-    </div>
-    <div class="row tools">
-      <button id="wait">Esperar</button><button id="undo">Deshacer</button><button id="reset">Reiniciar</button><button id="hint">Pista</button>
-    </div>
-    <p id="tip"></p>
-  </section>
-  <aside>
-    <h2>Que no te dé el sol</h2>
-    <p>Cada paso adelanta el día. Termina todos los turnos en sombra y llega a la madriguera. Los puntos oscuros marcan dónde habrá sombra en el turno siguiente.</p>
-    <div id="peek" class="row" role="group" aria-label="Ver las sombras de otro momento del día"></div>
-    <p class="small">Mantén pulsado un momento del día para ver sus sombras.</p>
-    <h2>Patios</h2>
-    <div id="levels"></div>
-    <div class="row"><button id="daily">Patio del día</button><button id="random">Al azar</button><button id="sound" aria-pressed="true">Sonido: sí</button></div>
-    <p class="small">Se mueve deslizando el dedo, tocando una casilla o con las flechas. Teclado: espacio espera, Z deshace, R reinicia.</p>
-  </aside>
-</main>
-<script src="js/core.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/draw.js"></script>
+<body>
+<canvas id="c" role="img" aria-label="Faro Hondo, juego de buceo en pixel art"></canvas>
+
+<section id="title">
+  <h1>Faro Hondo</h1>
+  <p>La lente del faro se rompió y cayó al fondo. Baja a buscarla.</p>
+  <div class="menu"><button id="go" class="main">Bucear</button><button id="new" hidden>Empezar de nuevo</button></div>
+</section>
+
+<div id="hud" hidden>
+  <div class="tl">
+    <div id="hearts" role="img"></div>
+    <div id="air" role="img"><i></i><span></span></div>
+    <div id="bag"></div>
+  </div>
+  <div class="tr"><span id="depth"></span><button id="bMap">Mapa</button><button id="bPause">Pausa</button></div>
+  <p id="goal"></p>
+  <div id="boss" hidden><b>La Reina de la Fosa</b><div><i></i></div></div>
+  <div id="lamps" role="group" aria-label="Color de la linterna"></div>
+  <button id="use" hidden></button>
+</div>
+<div id="touch" hidden>
+  <div id="stick" hidden><i></i></div>
+  <button id="tFire">Arpón</button><button id="tDash" hidden>Impulso</button>
+</div>
+<p id="toast" role="status"></p>
+<p id="zone"></p>
+<div id="panel" hidden><div id="box" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script src="js/world.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/game.js"></script>
+<script src="js/ui.js"></script>
 </body>
 </html>
