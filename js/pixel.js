@@ -47,7 +47,8 @@
     let ca = 1, sa = 0, ox = 0, oy = 0;
     const tr = (x, y) => [ox + (x - ox) * ca - (y - oy) * sa, oy + (x - ox) * sa + (y - oy) * ca];
     const put = (x, y, c) => { x = Math.floor(x); y = Math.floor(y); if (x >= 0 && y >= 0 && x < w && y < h) buf[y * w + x] = c ? u32(c) : 0; };
-    const shade = (ramp, l, x, y) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(l * ramp.length + (bay(x, y) - .5) * .55)))];
+    // poco tramado en formas chicas: los grupos de píxeles quedan limpios
+    const shade = (ramp, l, x, y, k = .22) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(l * ramp.length + (bay(x, y) - .5) * k)))];
     const s = {
       w, h, put: (x, y, c) => put(...tr(x, y), c),
       tilt(a, x, y) { ca = Math.cos(a); sa = Math.sin(a); ox = x; oy = y; return s; },
@@ -57,7 +58,7 @@
           const dx = x + .5 - X, dy = y + .5 - Y, u = (dx * c + dy * n) / rx, v = (-dx * n + dy * c) / ry, d = u * u + v * v;
           if (d > 1) continue;
           const nx = u * c - v * n, ny = u * n + v * c, nz = Math.sqrt(1 - d);
-          put(x, y, Array.isArray(ramp) ? shade(ramp, .42 + lift - nx * .24 - ny * .42 + nz * .16, x, y) : ramp);
+          put(x, y, Array.isArray(ramp) ? shade(ramp, .42 + lift - nx * .24 - ny * .42 + nz * .16, x, y, m > 16 ? .5 : m > 9 ? .3 : .08) : ramp);
         }
         return s;
       },
@@ -83,8 +84,14 @@
     draw(s);
     const out = buf.slice();
     if (outline) {
-      const o = u32(outline);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!buf[y * w + x] && ((x && buf[y * w + x - 1]) || (x < w - 1 && buf[y * w + x + 1]) || (y && buf[y * w + x - w]) || (y < h - 1 && buf[y * w + x + w]))) out[y * w + x] = o;
+      // contorno selectivo: oscurece el color vecino, más claro donde da la luz
+      const [or, og, ob] = rgb(outline);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (buf[i]) continue;
+        const d = y < h - 1 && buf[i + w], r = x < w - 1 && buf[i + 1], l = x && buf[i - 1], u = y && buf[i - w], n = d || r || l || u; if (!n) continue;
+        const k = d && !u ? .6 : r && !u ? .7 : .84, q = (c, a) => Math.round(c + (a - c) * k);
+        out[i] = (255 << 24 | q(n >> 16 & 255, ob) << 16 | q(n >> 8 & 255, og) << 8 | q(n & 255, or)) >>> 0;
+      }
     }
     const cv = canvas(w, h), g = cv.getContext('2d'), im = g.createImageData(w, h);
     new Uint32Array(im.data.buffer).set(out); g.putImageData(im, 0, 0);

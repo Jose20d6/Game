@@ -97,6 +97,10 @@
       const edge = 18 - Math.max(0, y - 17) * .9 + Math.sin(y * 1.7) * 1.2;
       m[I(x, y)] = x < edge ? 1 : m[I(x, y)];
     }
+    // cala del tutorial: una repisa de arena bajo el muelle
+    for (let y = SEA; y < 33; y++) for (let x = 17; x < 50; x++) if (y > 20 || x > 18) m[I(x, y)] = 0;
+    for (let x = 10; x < 42; x++) { const top = x < 22 ? 24 : x > 37 ? 27 : 26, deep = top + 3 + Math.round(Math.sin(x * .7) + Math.sin(x * .31) * 1.5) - (x > 38 ? 2 : 0); for (let y = top; y < deep; y++) m[I(x, y)] = 1; }
+    const cove = { vent: { x: 35, y: 25 }, nodes: [{ x: 27, y: 25 }, { x: 31, y: 25 }, { x: 40, y: 26 }], horse: { x: 37, y: 22 }, buoy: { x: 30, y: 20 } };
     for (let y = SEA; y < SEA + 6; y++) for (let x = 19; x < W - 2; x++) m[I(x, y)] = 0;
 
     // unir bolsas sueltas de cada zona con la principal
@@ -140,7 +144,7 @@
     const chests = [], taken = [];
     const far = (x, y, d) => taken.every(p => Math.hypot(p[0] - x, p[1] - y) > d);
     gates.forEach(g => taken.push([g.x, g.y + 2])); shards.forEach(s => taken.push([s.x, s.y]));
-    taken.push([ARENA.x + 18, ARENA.y + 8]);
+    taken.push([ARENA.x + 18, ARENA.y + 8]); [cove.vent, ...cove.nodes].forEach(c => taken.push([c.x, c.y]));
     const plan = [[3, 0], [4, 0], [5, 0], [3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [5, 2], [4, 3], [5, 3]];
     for (const [t, z] of plan) {
       const o = [];
@@ -190,13 +194,13 @@
     // botellas, burbujeros, recursos y criaturas
     const bottles = [];
     for (const [z, n] of [[0, 3], [1, 3], [2, 3], [3, 3]]) for (let k = 0; k < n; k++) { const c = pick(cells[z].floor, 8, c => !inChest(...c)); if (c) bottles.push({ x: c[0], y: c[1] }); }
-    const vents = [];
+    const vents = [{ ...cove.vent }];
     for (const [z, n] of [[0, 4], [1, 6], [2, 7], [3, 9]]) for (let k = 0; k < n; k++) { const c = pick(cells[z].floor, 6, c => open(c[0], c[1] - 1) && open(c[0], c[1] - 2) && !inChest(...c)); if (c) vents.push({ x: c[0], y: c[1] }); }
-    const nodes = [];
+    const nodes = cove.nodes.map(c => ({ ...c, k: 'cobre' }));
     for (const [z, k, n] of [[0, 'cobre', 24], [1, 'cobre', 14], [1, 'perla', 13], [2, 'cobre', 6], [2, 'perla', 14], [2, 'cristal', 8], [3, 'perla', 8], [3, 'cristal', 20]])
       for (let j = 0; j < n; j++) { const c = pick(cells[z].floor, 2.5, c => !inChest(...c)); if (c) nodes.push({ x: c[0], y: c[1], k }); }
     const foes = [];
-    const spawn = (z, t, n, list, d) => { for (let k = 0; k < n; k++) { const c = pick(cells[z][list], d, c => !inChest(c[0], c[1]) && c[1] > SEA + 7 && !(z === 3 && c[1] >= ARENA.y - 1 && c[0] < ARENA.x + ARENA.w + 5) && bells.every(b => Math.hypot(b.x - c[0], b.y - c[1]) > 9)); if (c) foes.push({ t, x: c[0], y: c[1], d: c[2] || 1 }); } };
+    const spawn = (z, t, n, list, d) => { for (let k = 0; k < n; k++) { const c = pick(cells[z][list], d, c => !inChest(c[0], c[1]) && c[1] > (z ? 0 : { sardinas: SEA + 5, erizo: 36, medusa: 37 }[t] || 44) && !(z === 3 && c[1] >= ARENA.y - 1 && c[0] < ARENA.x + ARENA.w + 5) && bells.every(b => Math.hypot(b.x - c[0], b.y - c[1]) > 9)); if (c) foes.push({ t, x: c[0], y: c[1], d: c[2] || 1 }); } };
     spawn(0, 'medusa', 7, 'open', 4); spawn(0, 'barracuda', 3, 'open', 6); spawn(0, 'erizo', 7, 'floor', 3); spawn(0, 'sardinas', 6, 'open', 3);
     spawn(1, 'medusa', 7, 'open', 4); spawn(1, 'morena', 9, 'wall', 4); spawn(1, 'globo', 6, 'open', 4); spawn(1, 'barracuda', 4, 'open', 5); spawn(1, 'erizo', 5, 'floor', 3); spawn(1, 'sardinas', 4, 'open', 3);
     spawn(2, 'anima', 9, 'open', 5); spawn(2, 'barracuda', 6, 'open', 5); spawn(2, 'globo', 5, 'open', 4); spawn(2, 'erizo', 6, 'floor', 3); spawn(2, 'sardinas', 3, 'open', 3);
@@ -224,7 +228,7 @@
       if (z === 3) { if (r < .3) decor.push({ k: 'seta', x, y, v }); else if (r < .45) decor.push({ k: 'tubo', x, y, v }); }
     }
     for (let z = 0; z < 4; z++) for (const [x, y] of cells[z].roof) if (R() < [.08, .3, .12, .2][z]) decor.push({ k: z === 3 ? 'hilo' : 'liana', x, y, v: ri(0, 7) });
-    return { T, W, H, SEA, ZONES, ARENA, m, gates, shards, chests, bells, bottles, vents, nodes, foes, flows, decor, hide, flood };
+    return { T, W, H, SEA, ZONES, ARENA, m, cove, gates, shards, chests, bells, bottles, vents, nodes, foes, flows, decor, hide, flood };
   }
   const api = { T, W, H, SEA, ZONES, ARENA, zoneAt, rng, generate };
   if (typeof module !== 'undefined') module.exports = api; else root.World = api;

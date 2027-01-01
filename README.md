@@ -20,6 +20,6 @@ Para jugar, abre `index.html`. No hay que instalar ni compilar nada.
 - `js/game.js`: buceadora, criaturas, jefa y progreso
 - `js/audio.js`, `js/ui.js`: sonido, menús y controles
 - `node tools/probar.js`: comprueba que el mundo se puede completar
-- `node tools/jugar.js`: un bot juega la partida entera (necesita Playwright)
+- `node tools/jugar.js`: un bot hace el tutorial y juega la partida entera (necesita Playwright)
 
 El prototipo anterior, Tizne, sigue en `tizne/`.

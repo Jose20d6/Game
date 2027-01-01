@@ -3,20 +3,40 @@
   const { R, sculpt, frames, hash } = Px, S = {};
   const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
 
-  // Buceadora: [inclinación -2..2][fotograma de patada]
-  S.diver = [-2, -1, 0, 1, 2].map(t => frames(6, 34, 30, (s, f) => {
-    const k = sin(f / 6 * TAU) * 2.6; s.tilt(t * .4, 17, 15);
-    for (const q of [-1, 1]) {
-      const y = 17 + q * k * .5, e = 17 + q * k;
-      s.line(12, 16, 7, y, R.goma[q > 0 ? 2 : 1], 3);
-      s.poly([[8, y - 2], [1, e - 3], [0, e + 2], [7, y + 2]], q > 0 ? R.laton : R.laton.slice(0, 3));
+  // Buceadora: [inclinación -3..3][fotograma de patada]
+  const PIEL = ['#8a4a4a', '#d88a68', '#f8c08c', '#ffe0b4'], PELO = ['#4a1c30', '#8a3430', '#c85a34'];
+  S.diver = [-3, -2, -1, 0, 1, 2, 3].map(t => frames(8, 54, 46, (s, f) => {
+    const p = f / 8 * TAU; s.tilt(t * .3, 28, 23);
+    for (const q of [-1, 1]) { // pierna lejana y cercana, con aleta que se dobla
+      const k = sin(p) * q * 3.2, k2 = sin(p - .9) * q * 5, k3 = sin(p - 1.7) * q * 6.4, near = q > 0, R1 = near ? R.traje : R.traje.slice(0, 3), F = near ? R.azulon : R.azulon.slice(0, 3), hy = near ? 26 : 24;
+      s.poly([[8, hy + k2 - 1.5], [2, hy + k3 - 4], [1, hy + k3], [2, hy + k3 + 3.5], [8, hy + k2 + 1.8]], F, .95, .35); s.line(8, hy + k2, 3, hy + k3, F[near ? 3 : 1]);
+      s.ell(15.5, hy + k * .5, 4.6, 2.7, R1, k * .07); s.ell(10.8, hy + k2 * .8, 3.6, 2.2, R1, k * .11); s.ell(8, hy + k2, 1.9, 2.1, R.goma);
     }
-    s.ell(11, 11, 6, 2.8, R.tanque); s.rect(5, 10, 1, 2, '#f6de6a');
-    s.ell(14, 16, 6, 4.4, R.traje); s.line(12, 13, 14, 19, R.goma[1], 1);
-    s.ell(21.5, 13.5, 5.6, 5.6, R.laton); s.ell(23.6, 13.8, 3.6, 3.6, R.goma[0]); s.ell(23.8, 13.9, 2.9, 2.9, R.cristal); s.put(23, 12, '#ffffff');
-    s.rect(20, 7, 3, 1, '#ffe9a0');
-    s.line(15, 17, 21, 20, R.traje[3], 2); s.rect(21, 19, 3, 3, R.goma); s.rect(24, 19, 2, 3, '#fff3b0');
+    s.ell(21, 16.4, 7.4, 3.5, R.tanque); s.rect(17, 13, 1, 7, R.tanque[0]); s.rect(24, 13, 1, 7, R.tanque[0]); s.ell(13.6, 16.4, 1.6, 1.8, R.laton); s.rect(18, 14, 5, 1, '#fff6b8');
+    s.ell(22.5, 24, 8, 5.2, R.traje); s.ell(25, 25.6, 4.5, 2.6, R.traje, 0, .1); s.line(17, 20, 18, 28, R.goma[1], 2); s.line(25, 19, 26, 28, R.goma[2]); s.rect(17, 24, 2, 2, '#ffe9a0');
+    s.line(28, 15, 25, 14, R.goma[2], 2); // tubo
+    s.ell(34, 20, 7.2, 7, R.laton); s.ell(29.4, 25, 3.4, 2, R.laton, .5, -.2); s.ell(36, 20.4, 5.3, 5.3, R.laton[0]); s.ell(36.2, 20.5, 4.6, 4.6, '#1d4a70');
+    s.ell(35.4, 21.4, 3.7, 3.4, PIEL); s.poly([[31, 20], [32, 16], [37, 15.6], [40, 18], [37, 18.6], [34, 19], [33, 22]], PELO, .9, .4); s.rect(37, 20, 1, 3, '#2a1430'); s.rect(34, 23, 2, 1, '#f0907c');
+    s.put(39, 18, '#d8fff4'); s.put(39, 19, '#d8fff4'); s.put(38, 17, '#d8fff4'); s.rect(33, 12, 4, 1, '#fff6c8'); s.ell(33, 13, 1.5, 1, '#fff6c8');
+    s.ell(25.5, 27, 3, 2.3, R.traje, .5, .1); s.line(27, 28, 32, 30, R.traje[3], 3); s.line(27, 29, 32, 31, R.traje[1]); s.ell(33.4, 30, 1.9, 1.9, R.goma);
+    s.rect(34, 28, 4, 5, R.laton); s.rect(38, 27, 2, 7, R.laton[2]); s.rect(40, 28, 1, 5, '#fffbd8');
   }));
+
+  // Costa: vecinos tranquilos
+  S.caballito = frames(6, 22, 32, (s, f) => { const k = sin(f / 6 * TAU), C = R.naranja;
+    for (let i = 0; i < 26; i++) { const a = i * .3, r = 5.4 - i * .17; s.ell(11 - cos(a) * r + 1.6, 23 + sin(a) * r * .9, 1.9 - i * .045, 1.9 - i * .045, C); }
+    s.poly([[7, 12], [1, 14 + k], [2, 18 + k], [7, 19]], R.limon, .9, .4); s.ell(10, 16, 4.3, 6.4, C); s.ell(12.2, 16.6, 2, 4.6, C[4]); for (let y = 12; y < 22; y += 2) s.line(10, y, 13, y, C[2]);
+    s.ell(11, 7, 4, 4, C); s.poly([[13, 6], [20, 8], [20, 10], [13, 10]], C, .8, .4); s.poly([[6, 6], [7, 1], [9, 3], [11, 0], [12, 4]], R.limon, .9, .4); s.ell(12.6, 6.4, 1.6, 1.8, '#fff'); s.rect(13, 6, 1, 2, '#2a1430'); s.put(11, 9, '#ff94a0'); });
+  S.gaviota = frames(4, 22, 14, (s, f) => { const k = [-4, 0, 4, 0][f]; s.poly([[9, 7], [3, 7 + k], [0, 9 + k], [6, 10]], R.cal, .9, .5); s.ell(11, 8.5, 5, 2.4, R.cal); s.poly([[12, 7], [16, 6 + k], [13, 9]], R.cal, 1, .7); s.ell(16, 7, 2, 1.8, R.cal); s.rect(18, 7, 2, 1, '#ffb45c'); s.put(16, 6, '#2a1430'); s.line(0, 9 + k, 2, 8 + k, R.goma[1]); });
+  S.barca = sculpt(70, 62, s => { s.rect(33, 4, 2, 44, R.madera); s.poly([[36, 6], [60, 40], [36, 42]], R.cal, .98, .5); s.poly([[31, 10], [31, 40], [14, 40]], R.naranja, .95, .45); s.poly([[36, 26], [51, 27], [55, 33], [36, 34]], R.rojo, .9, .5); s.poly([[35, 3], [44, 5], [35, 8]], R.rojo, .9, .6);
+    s.poly([[4, 44], [66, 44], [58, 58], [14, 58]], R.cal, .9, .3); s.poly([[7, 50], [63, 50], [58, 58], [14, 58]], R.azulon, .8, .25); s.rect(3, 43, 65, 2, R.madera); s.ell(22, 47, 2, 2, R.madera[1]); s.ell(34, 47, 2, 2, R.madera[1]); });
+  S.arbol = sculpt(64, 78, s => { s.poly([[29, 77], [31, 44], [35, 44], [39, 77]], R.madera, .9, .2, true); s.line(33, 56, 24, 46, R.madera[1], 2); s.line(35, 54, 44, 44, R.madera[1], 2);
+    for (const [x, y, r] of [[18, 38, 14], [46, 36, 15], [32, 44, 14], [24, 24, 15], [42, 22, 14], [33, 13, 11]]) s.ell(x, y, r, r * .78, R.hoja); for (let i = 0; i < 46; i++) { const x = 8 + hash(i, 3) * 48, y = 8 + hash(i, 4) * 40; if (((x - 32) / 24) ** 2 + ((y - 27) / 20) ** 2 < 1) { s.put(x, y, R.hoja[4]); s.put(x + 1, y, R.hoja[3]); s.put(x, y + 2, R.hoja[1]); } } for (const [x, y] of [[16, 36], [27, 20], [44, 30], [38, 12], [50, 40], [30, 46]]) { s.ell(x, y, 1.9, 1.9, R.rosa); } });
+  S.arbusto = [R.rosa, R.limon].map((p, v) => sculpt(34, 20, s => { for (const [x, y, r] of [[8, 14, 7], [25, 14, 8], [16, 10, 9]]) s.ell(x, y, r, r * .8, R.hoja); for (let i = 0; i < 9; i++) { const x = 5 + hash(i, v) * 24, y = 5 + hash(v, i + 4) * 10; s.ell(x, y, 1.5, 1.5, p[3]); s.put(x, y, '#fff'); } }));
+  S.valla = sculpt(50, 16, s => { for (let x = 2; x < 50; x += 9) { s.rect(x, 2, 3, 14, R.cal); s.put(x + 1, 1, '#fff'); } s.rect(0, 5, 50, 2, R.cal[3]); s.rect(0, 10, 50, 2, R.cal[2]); });
+  S.boya = sculpt(18, 26, s => { s.rect(8, 0, 2, 7, R.goma[2]); s.ell(9, 3, 3, 3, '#ffe9a0'); s.poly([[5, 8], [13, 8], [17, 20], [1, 20]], R.rojo, .95, .3, true); s.rect(3, 13, 13, 4, R.cal); s.ell(9, 21, 8, 4, R.rojo); });
+  // Hojas de alga: [lado][curva]
+  S.hoja = [1, -1].map(d => [-1, 0, 1].map(k => sculpt(18, 12, s => { for (let i = 0; i < 15; i++) { const u = i / 14, w = sin(Math.min(1, u * 1.15) * Math.PI) * 2.7 + .5, x = d > 0 ? 1 + i : 16 - i, y = 6 - sin(u * 2.4) * 2.6 + u * u * (3 + k * 3); for (let j = -w; j <= w; j++) s.put(x, y + j, R.hoja[j < -w * .3 ? 4 : j < w * .25 ? 3 : 2]); s.put(x, y, R.hoja[1]); } })));
 
   // Fauna
   S.sardina = frames(4, 13, 9, (s, f) => { const k = [0, 1, 0, -1][f]; s.poly([[4, 4.5], [0, 1 + k], [1, 4.5 + k], [0, 8 + k]], R.sardina, .6, .3); s.ell(7.5, 4.5, 4.4, 2.3, R.sardina); s.put(10, 4, '#120c24'); s.rect(5, 5, 4, 1, '#e6fff0'); }, null);
@@ -96,7 +116,12 @@
     for (let x = 6; x < 34; x += 6) s.put(x, 36, '#ffe9a0'); s.rect(6, 38, 3, 7, R.goma); s.rect(29, 38, 3, 7, R.goma);
   }));
   S.burbujero = sculpt(20, 10, s => { s.ell(10, 9, 9, 5, R.piedra); s.ell(10, 5, 4, 1.8, '#120c24'); });
-  S.burbuja = [2, 3, 5, 8].map(r => sculpt(r * 2 + 2, r * 2 + 2, s => { const c = r + 1; for (let a = 0; a < TAU; a += .1) s.put(c + cos(a) * r * .95, c + sin(a) * r * .95, '#a8eef0'); if (r > 2) { s.put(c - r * .4, c - r * .5, '#fff'); s.put(c - r * .4 + 1, c - r * .5, '#fff'); s.put(c - r * .5, c - r * .3, '#fff'); } }, null));
+  S.burbuja = [
+    sculpt(3, 3, s => { s.put(1, 0, '#a8eef0'); s.put(0, 1, '#a8eef0'); s.put(2, 1, '#5fb4cc'); s.put(1, 2, '#5fb4cc'); s.put(1, 1, '#e8ffff'); }, null),
+    sculpt(5, 5, s => { for (const [x, y] of [[1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [0, 3]]) s.put(x, y, '#c8fbf8'); for (const [x, y] of [[4, 1], [4, 2], [4, 3], [1, 4], [2, 4], [3, 4]]) s.put(x, y, '#5fb4cc'); s.put(1, 1, '#ffffff'); }, null),
+    ...[5, 9].map(r => sculpt(r * 2 + 2, r * 2 + 2, s => { const c = r + .5; for (let a = 0; a < TAU; a += .04) { const l = -cos(a) * .5 - sin(a) * .8; s.put(c + cos(a) * r, c + sin(a) * r, l > .35 ? '#e8ffff' : l > -.4 ? '#8ce0e4' : '#4a9cbc'); if (r > 6 && l < -.45) s.put(c + cos(a) * (r - 1.2), c + sin(a) * (r - 1.2), '#6cc4d4'); }
+      s.ell(c - r * .36, c - r * .42, r * .2 + .6, r * .13 + .6, '#ffffff', -.7); s.put(c + r * .5, c + r * .45, '#c8fbf8'); }, null)),
+  ];
   S.pedestal = sculpt(48, 16, s => { s.rect(0, 0, 48, 4, R.piedra); s.rect(3, 4, 42, 12, R.piedra.slice(0, 4)); for (let x = 7; x < 44; x += 8) s.rect(x, 6, 4, 7, R.piedra[1]); });
 
   // Plantas y adornos: 8 variantes cada uno
@@ -110,14 +135,15 @@
     } else if (v % 4 === 2) { // cerebro
       s.ell(17, 27, 15, 13, p); for (let a = 0; a < 5; a++) for (let x = 5; x < 30; x++) { const y = 18 + a * 3.4 + sin(x * .8 + a * 2) * 1.3; if (((x - 17) / 14) ** 2 + ((y - 27) / 12) ** 2 < 1) s.put(x, y, p[1]); }
     } else { // abanico
-      for (let i = 0; i < 13; i++) { const a = -2.7 + i * .185; for (let r = 4; r < 25 + hash(i, v) * 5; r++) s.put(17 + cos(a + sin(r * .3) * .05) * r * .65, 31 + sin(a) * r, p[r > 22 ? 4 : r > 12 ? 3 : 2]); }
-      for (let r = 9; r < 26; r += 5) for (let a = -2.6; a < -.5; a += .05) s.put(17 + cos(a) * r * .65, 31 + sin(a) * r, p[1]);
+      const top = a => 23 + sin(a * 9 + v) * 2.2 + cos(a * 23) * 1.2; for (let a = -2.75; a < -.4; a += .012) for (let r = 3; r < top(a); r += .7) s.put(17 + cos(a) * r * .66, 31 + sin(a) * r, p[r > top(a) - 2.5 ? 4 : a < -1.75 ? 3 : a < -1.2 ? 2 : 1]);
+      for (let i = 0; i < 0; i++) { const a = -2.7 + i * .185; for (let r = 4; r < 25 + hash(i, v) * 5; r++) s.put(17 + cos(a + sin(r * .3) * .05) * r * .65, 31 + sin(a) * r, p[r > 22 ? 4 : r > 12 ? 3 : 2]); }
+      for (let i = 0; i < 9; i++) { const a = -2.6 + i * .26; for (let r = 4; r < 19; r++) s.put(17 + cos(a + sin(r * .4 + i) * .04) * r * .66, 31 + sin(a) * r, p[i < 4 ? 2 : 0]); } s.rect(16, 27, 3, 5, p[1]);
     }
   }));
   S.hierba = pal.map((_, v) => [0, 1, 2, 3].map(f => sculpt(18, 16, s => { const p = [R.hoja, R.hoja, R.limon, R.rosa][v % 4]; for (let i = 0; i < 6; i++) { const h = 6 + hash(i, v) * 9; for (let j = 0; j < h; j++) s.put(2 + i * 2.7 + sin(f / 4 * TAU + i + j * .2) * j * .16, 15 - j, p[Math.min(4, 1 + (j / h * 3.6 | 0))]); } }, null)));
   S.columna = [0, 1, 2, 3].map(v => { const h = [48, 34, 44, 26][v]; return sculpt(24, h, s => { s.rect(5, 5, 14, h - 10, R.piedra); for (let x = 7; x < 18; x += 3) s.rect(x, 7, 1, h - 13, R.piedra[1]); s.rect(2, h - 5, 20, 5, R.piedra); if (v % 2) s.poly([[0, 0], [24, 0], [24, 7], [16, 4], [10, 10], [5, 6], [0, 9]], null); else { s.rect(2, 0, 20, 5, R.piedra); s.rect(3, 5, 18, 2, R.piedra[1]); } }); });
   S.vasija = [R.teja, R.azulon, R.laton, R.teja].map((p, v) => sculpt(16, 18, s => { s.ell(8, 11, 6, 6, p); s.rect(5, 2, 6, 5, p); s.rect(4, 1, 8, 2, p); s.rect(3, 10, 10, 1, p[4]); s.rect(3, 12, 10, 1, p[0]); if (v === 3) s.poly([[0, 0], [16, 0], [10, 7]], null); }));
-  S.estatua = sculpt(30, 46, s => { s.rect(4, 38, 22, 8, R.piedra); s.poly([[9, 38], [11, 18], [19, 18], [22, 38]], R.piedra, .9, .2, true); s.ell(15, 11, 5, 6, R.piedra); s.ell(15, 8, 7, 5, R.piedra, 0, -.1); s.line(19, 20, 25, 13, R.piedra[3], 3); s.ell(26, 10, 3, 3, R.laton); s.put(13, 12, R.piedra[0]); s.put(17, 12, R.piedra[0]); for (let x = 12; x < 21; x += 3) s.line(x, 24, x - 1, 37, R.piedra[1]); });
+  S.estatua = sculpt(30, 46, s => { s.rect(4, 38, 22, 8, R.piedra); s.poly([[9, 38], [11, 18], [19, 18], [22, 38]], R.piedra, .9, .2, true); s.ell(15, 11, 5, 6, R.piedra); s.ell(15, 7.5, 5.8, 4, R.piedra); s.rect(11, 10, 8, 1, R.piedra[1]); s.line(19, 20, 25, 13, R.piedra[3], 3); s.ell(26, 10, 3, 3, R.laton); s.put(13, 12, R.piedra[0]); s.put(17, 12, R.piedra[0]); for (let x = 12; x < 21; x += 3) s.line(x, 24, x - 1, 37, R.piedra[1]); });
   S.seta = pal.map((_, v) => { const p = [R.azulon, R.lila, R.rosa, R.sardina][v % 4]; return sculpt(22, 24, s => { const big = 5 + v % 3; s.rect(10, 10, 2, 14, p[2]); s.ell(11, 10, big + 3, big, p); s.poly([[0, 11], [22, 11], [22, 17], [12, 17], [12, 11], [10, 11], [10, 17], [0, 17]], null); s.ell(8, 7, 1.4, 1, '#fff'); s.rect(4, 16, 1, 8, p[1]); s.ell(4.5, 16, 3, 2, p); s.rect(17, 18, 1, 6, p[1]); s.ell(17.5, 18, 3, 2, p); }); });
   S.tubo = [0, 1, 2, 3].map(v => sculpt(24, 26, s => { for (let i = 0; i < 5; i++) { const h = 8 + hash(i, v) * 13, x = 3 + i * 4; s.rect(x, 26 - h, 3, h, R.cal); s.ell(x + 1.5, 25 - h, 2.6, 3, R.rojo); } }));
 

@@ -9,6 +9,7 @@ const { chromium } = require('playwright'), path = require('path');
     const out = [], { W, H, SEA, T, ARENA } = World, w = G.world, m = w.m, I = G.input; let naked = false, ticks = 0, low = 999, dead = 0;
     window.requestAnimationFrame = () => 0;
     G.begin(G.fresh());
+    const tutorial = () => { for (let k = 0; k < 9000 && G.tut(); k++) { const s = G.TUT[G.D.tut]; if (!s.done) { step(); G.tutNext(); continue; } const to = s.to(), d = Math.hypot(to[0] - G.P.x, to[1] - G.P.y) || 1, n = G.D.tut; I.aim = { x: to[0] - G.cam.x, y: to[1] - G.cam.y }; const far = d > (n === 4 && !G.items.some(i => i.k === 'cobre') ? 45 : 6); I.x = far ? (to[0] - G.P.x) / d : 0; I.y = far ? (to[1] - G.P.y) / d : 0; I.fire = n === 4; step(); if (n === 7) G.buy('tanque'); } I.aim = null; I.fire = false; I.x = I.y = 0; note('tutorial: ' + (G.tut() ? 'atascado en ' + G.D.tut : 'completo')); };
     const note = s => out.push(`${(ticks / 3600).toFixed(1).padStart(5)} min  ${s}  (aire mín. ${Math.round(low)}, ahogos ${dead})`) && (low = 999);
     const step = shield => { if (shield && !naked) G.P.inv = 50; const d = G.D.deaths; G.tick(); ticks++; if (G.P.y > (SEA + 2) * T) low = Math.min(low, G.P.air); if (G.D.deaths > d) dead++; const x = document.querySelector('#panel'); if (!x.hidden) document.querySelector('#box .main')?.click(); };
     const pass = (x, y) => { const v = m[y * W + x]; return y >= SEA && (v === 0 || (v > 2 && G.D.frag[v - 3])); };
@@ -41,7 +42,7 @@ const { chromium } = require('playwright'), path = require('path');
       } return got;
     }
     const buy = id => { const ok = G.buy(id); out.push(`           compra ${id}: ${ok}`); };
-    note('viajes por cobre: ' + mine('cobre', 5)); buy('tanque');
+    tutorial();
     for (let i = 0; i < 3; i++) {
       const s = w.shards[i], b = G.D.bells.lastIndexOf(1); if (b > 0) G.travel(b);
       note(`fragmento ${i + 1}: ${go(s.x, s.y, () => G.D.frag[i])} -> ${G.D.frag[i]}`);
@@ -51,7 +52,7 @@ const { chromium } = require('playwright'), path = require('path');
     }
     G.travel(3); const g = w.bells[4]; note(`campana de la Reina: ${go(g.x, g.y)} -> ${G.D.bells[4]}`);
     // pelea: con daño real, mejoras medias y esquiva sencilla
-    const save = JSON.parse(JSON.stringify(G.D));
+    const save = JSON.parse(JSON.stringify(G.D)); save.tut = 99;
     for (const traje of [0, 1, 2]) for (let n = 0, win = 0, tm = 0, hp = 0; n < 6; n++) {
       G.begin({ ...JSON.parse(JSON.stringify(save)), up: { tanque: 3, arpon: 1, linterna: 1, aletas: 1, traje, impulso: 1 }, bell: 4 }); let t = 0; const d0 = G.D.deaths; G.P.inv = 0;
       go(ARENA.x + ARENA.w - 3, ARENA.y + 6); G.P.inv = 0;

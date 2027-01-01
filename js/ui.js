@@ -12,6 +12,13 @@
   function pump() { const q = queue.shift(); if (!q) { tt = 0; $('toast').classList.remove('on'); return; } $('toast').textContent = q[0]; $('toast').classList.add('on'); tt = setTimeout(pump, q[1]); }
   function zone(n) { $('zone').textContent = n; $('zone').classList.add('on'); clearTimeout(zt); zt = setTimeout(() => $('zone').classList.remove('on'), 2400); }
 
+  // --- Octavio habla (tutorial): no detiene el juego
+  function talk(s) {
+    $('talk').hidden = !s; document.body.classList.toggle('talking', !!s); if (!s) return; if (!$('face').firstChild) $('face').append(copy(S.pulpo[0]));
+    $('talkT').textContent = s.say; const k = touchy ? s.tap : s.key; $('talkK').innerHTML = k ? `<b>${k[0]}</b>${k[1]}` : ''; $('talkN').hidden = s.wait; $('talkN').textContent = s.n === s.total - 1 ? 'A bucear' : 'Siguiente';
+  }
+  for (const [id, f] of [['talkN', 'tutNext'], ['talkS', 'tutSkip']]) $(id).addEventListener('click', () => { document.activeElement.blur(); G[f](); });
+
   // --- ventanas
   function open(html, { slim = false, close = null } = {}) {
     $('box').innerHTML = html; $('box').className = slim ? 'slim' : ''; $('panel').hidden = false; $('box').scrollTop = 0; paused = true; onClose = close; clear();
@@ -25,8 +32,8 @@
 
   const LINES = ['¿El agua? Fría. ¿Yo? Ocho brazos y ninguna manga.', 'Trae cobre y te lo cambio por cosas que no se hunden. Bueno, que se hunden bien.', 'No le digas a nadie que uso la gorra de la farera.', 'Si ves una lucecita sola en la Fosa, no la toques. Tiene dientes detrás.', 'Yo te esperaría abajo, pero alguien tiene que cuidar el toldo.'];
   function shop(keep) {
-    const top = $('box').scrollTop, D = G.D, cost = c => Object.entries(c).map(([k, n]) => `<span class="${D.mats[k] < n ? 'no' : ''}"><i data-s="item.${k}"></i>${n}</span>`).join('');
-    open(`<div class="head"><i data-s="pulpo.0"></i><p><b>Octavio</b><br>${LINES[(D.deaths + Object.keys(D.up).length) % LINES.length]}</p></div>
+    const top = $('box').scrollTop, D = G.D, line = G.tut() && !G.lv('tanque') ? 'Empieza por el tanque: más aire, menos sustos. Yo pongo el cobre que falta.' : LINES[(D.deaths + Object.keys(D.up).length) % LINES.length], cost = c => Object.entries(c).map(([k, n]) => `<span class="${D.mats[k] < n ? 'no' : ''}"><i data-s="item.${k}"></i>${n}</span>`).join('');
+    open(`<div class="head"><i data-s="pulpo.0"></i><p><b>Octavio</b><br>${line}</p></div>
       <div class="cost">Guardado: ${Object.keys(D.mats).map(k => `<span><i data-s="item.${k}"></i>${D.mats[k]} ${k}</span>`).join('')}</div>
       <div>${G.UP.map(u => { const l = G.lv(u.id), c = u.cost[l], ok = c && Object.keys(c).every(k => D.mats[k] >= c[k]); return `<div class="up"><b>${u.name}<span class="pips">${u.cost.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span></b><p>${c ? u.does[l + 1] : u.does[l]}</p>${c ? `<div class="cost">${cost(c)}</div>` : '<p>Al máximo</p>'}${c ? `<button data-a="buy:${u.id}" ${ok ? '' : 'disabled'}>Mejorar</button>` : ''}</div>`; }).join('')}</div>
       <div class="menu">${D.bells.some((b, i) => b && i) ? '<button data-a="travel">Viajar en campana</button>' : ''}${back('Al agua')}</div>`);
@@ -42,11 +49,12 @@
   function diary() { open(`<h2>Diario de la farera</h2>${G.D.letters.length ? G.D.letters.map(i => `<p class="letter">${esc(G.LETTERS[i])}</p>`).join('') : '<p>Aún no has encontrado ninguna botella.</p>'}<button data-a="pause">Volver</button>`); }
   act.diary = diary;
   function pause() {
-    const D = G.D; open(`<h2>Pausa</h2><div class="col">${back()}<button data-a="map">Mapa</button><button data-a="diary">Diario (${D.letters.length} de ${G.LETTERS.length})</button><button data-a="sound">Sonido: ${Snd.on ? 'sí' : 'no'}</button><button data-a="home">Guardar y salir</button></div>
+    const D = G.D; open(`<h2>Pausa</h2><div class="col">${back()}<button data-a="map">Mapa</button><button data-a="diary">Diario (${D.letters.length} de ${G.LETTERS.length})</button><button data-a="${G.tut() ? 'skip' : 'redo'}">${G.tut() ? 'Saltar tutorial' : 'Repetir tutorial'}</button><button data-a="sound">Sonido: ${Snd.on ? 'sí' : 'no'}</button><button data-a="home">Guardar y salir</button></div>
       <div class="keys">${(touchy ? [['Izquierda', 'arrastra para nadar'], ['Arpón', 'pica, ataca y apunta solo'], ['Colores', 'toca para cambiar la luz']] : [['WASD', 'nadar'], ['Clic o J', 'arpón'], ['Q o 1-4', 'color de la luz'], ['Espacio', 'impulso'], ['E', 'usar'], ['M', 'mapa'], ['Esc', 'pausa']]).map(k => `<b>${k[0]}</b><span>${k[1]}</span>`).join('')}</div>`, { slim: true });
   }
   act.pause = pause; act.sound = () => { Snd.set(!Snd.on); try { localStorage.setItem('farohondo.sonido', Snd.on ? '1' : '0'); } catch { /* da igual */ } pause(); };
-  act.home = () => { G.save(); shut(); G.mode = 'titulo'; Snd.tension(0); title(); };
+  act.redo = () => { shut(); G.tutRedo(); }; act.skip = () => { shut(); G.tutSkip(); };
+  act.home = () => { G.save(); talk(null); shut(); G.mode = 'titulo'; Snd.tension(0); title(); };
   function map() {
     open(`<h2>Mapa</h2><canvas class="map"></canvas><div class="key"><span><i style="background:#fff"></i>Tú</span><span><i style="background:#ffc850"></i>Campana</span>${G.D.lost ? '<span><i style="background:#ff6ad0"></i>Tu bolsa</span>' : ''}<span><i style="background:#4a90e8"></i>Zarza</span><span><i style="background:#ff5a50"></i>Ojo</span><span><i style="background:#be6aff"></i>Piedra fantasma</span></div>${back()}`, { slim: true });
     const c = $('box').querySelector('.map'), q = c.getContext('2d'), z = 3, m = G.world.m, D = G.D; c.width = W * z; c.height = H * z; q.fillStyle = '#120c24'; q.fillRect(0, 0, c.width, c.height);
@@ -69,18 +77,18 @@
     set('bag', G.bagN() + '/' + m.bag + JSON.stringify(P.bag), () => { $('bag').innerHTML = `<span>Bolsa ${G.bagN()}/${m.bag}</span>`; for (const k in P.bag) if (P.bag[k]) { const s = document.createElement('span'); s.append(copy(S.item[k]), P.bag[k]); $('bag').append(s); } });
     set('depth', Math.max(0, Math.round((P.y / T - SEA) * 2)), v => $('depth').textContent = v + ' m'); set('goal', G.goal(), v => $('goal').textContent = v);
     set('lamp', P.lamp + D.frag.join(), () => { const have = G.LAMPS.filter((_, i) => !i || D.frag[i - 1]); $('lamps').hidden = have.length < 2; $('lamps').innerHTML = have.map(l => { const i = G.LAMPS.indexOf(l); return `<button data-l="${i}" aria-pressed="${i === P.lamp}" aria-label="Luz ${l.name.toLowerCase()}" style="--c:${l.c}"><i></i><small>${i + 1}</small></button>`; }).join(''); });
-    set('near', G.near?.l || '', v => { $('use').hidden = !v; $('use').textContent = touchy ? v : `E: ${v}`; });
+    set('near', (G.tut() && G.D.tut !== 7 ? '' : G.near?.l) || '', v => { $('use').hidden = !v; $('use').textContent = touchy ? v : `E: ${v}`; });
     set('boss', G.boss ? G.boss.hp : -1, v => { $('boss').hidden = v < 0; $('boss').style.setProperty('--v', v / 72 * 100 + '%'); }); set('dash', !!G.lv('impulso'), v => $('tDash').hidden = !v);
     set('mode', G.mode, v => { $('hud').hidden = v !== 'juego'; $('touch').hidden = v !== 'juego' || !touchy; });
   }
-  globalThis.UI = { toast, zone, sync, shop, travel, letter, card, lampCard, ending, touch: touchy, calm: matchMedia('(prefers-reduced-motion:reduce)').matches };
+  globalThis.UI = { talk, toast, zone, sync, shop, travel, letter, card, lampCard, ending, touch: touchy, calm: matchMedia('(prefers-reduced-motion:reduce)').matches };
 
   // --- teclado, ratón y táctil
   const keys = new Set(), dir = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
   const steer = () => { I.x = I.y = 0; for (const k of keys) if (dir[k]) { I.x += dir[k][0]; I.y += dir[k][1]; } };
   function clear() { keys.clear(); I.x = I.y = 0; I.fire = I.dash = false; sid = null; $('stick').hidden = true; }
   let sid = null, so = [0, 0];
-  const use = () => { const n = G.near; if (n && G.mode === 'juego' && !paused) n.f(); };
+  const use = () => { if (G.tut() && !$('talkN').hidden && !paused && G.mode === 'juego') { G.tutNext(); return; } const n = G.near; if (n && G.mode === 'juego' && !paused) n.f(); };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); Snd.start();
     if (paused) { if (k === 'escape' || k === 'm') { e.preventDefault(); shut(); } return; } if (G.mode !== 'juego') return;
