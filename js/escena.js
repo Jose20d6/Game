@@ -75,7 +75,7 @@
   function room(w, r) {
     const key = r.id, old = roomC.get(key); if (old && old.ver === w.ver) return old;
     const b = BIO[r.z], X0 = r.x, Y0 = r.y, W = r.w * T, H = r.h * T, front = canvas(W, H), back = canvas(W, H), g = front.getContext('2d'), gb = back.getContext('2d'), im = g.createImageData(W, H), px = new Uint32Array(im.data.buffer);
-    const at = (x, y) => x < 0 || y < 0 || x >= w.W || y >= w.H ? 1 : w.m[y * w.W + x], sol = (x, y) => { const v = at(X0 + x, Y0 + y); return v === 1 || v === 6; }, rk = b.roca.map(u32), gr = b.pasto.map(u32);
+    const at = (x, y) => x < 0 || y < 0 || x >= w.W || y >= w.H ? 1 : w.hid?.[y * w.W + x] || w.m[y * w.W + x], sol = (x, y) => { const v = at(X0 + x, Y0 + y); return v === 1 || v === 6 || v === 11; }, rk = b.roca.map(u32), gr = b.pasto.map(u32);
     const SM = new Uint8Array(W * H), D = new Uint8Array(W * H);
     for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) if (sol(tx, ty)) { const u = !sol(tx, ty - 1), d = !sol(tx, ty + 1), l = !sol(tx - 1, ty), q = !sol(tx + 1, ty), br = at(X0 + tx, Y0 + ty) === 6; for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const gx = tx * T + x, gy = ty * T + y, n = br ? 0 : noise(gx / 5, gy / 5, 2) * 2.4; let air = false; if (!br) { const c = (ax, ay, R2) => ax < R2 && ay < R2 && Math.hypot(R2 - ax, R2 - ay) > R2; if (u && l && c(x, y, 5) || u && q && c(15 - x, y, 5) || d && l && c(x, 15 - y, 8) || d && q && c(15 - x, 15 - y, 8)) air = true; if (d && 15 - y < n) air = true; if (l && x < n * .6 || q && 15 - x < n * .6) air = true; } if (!air) SM[gy * W + gx] = 1; } }
     // distancia al aire
@@ -98,6 +98,7 @@
     for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) {
       const v = at(X0 + tx, Y0 + ty), X = tx * T, Y = ty * T;
       if (v === 2) { const L = at(X0 + tx - 1, Y0 + ty) !== 2, Q = at(X0 + tx + 1, Y0 + ty) !== 2; g.drawImage(plank(r.z, L ? 0 : Q ? 2 : 1), X, Y - 2); if (!L && !Q && rnd(tx, ty, 5) > .5) ceil.push([X + 8, Y + 6, 8 + rnd(tx, ty, 6) * 16]); }
+      if (w.m[(Y0 + ty) * w.W + X0 + tx] === 11 && [[1, 0], [-1, 0], [0, -1], [0, 1]].some(([a, c]) => { const q = at(X0 + tx + a, Y0 + ty + c); return q === 0 || q === 2; })) { g.fillStyle = b.roca[4]; let qx = X + 4 + rnd(tx, ty, 3) * 8; for (let q = 1; q < 15; q++) { g.fillRect(qx | 0, Y + q, 1, 1); qx += (hash(tx, q, 9) - .5) * 3.4; } }
       if (v === 3) { const dn = sol(tx, ty - 1) && !sol(tx, ty + 1); g.save(); g.translate(X + 8, Y + 8); const side = !sol(tx, ty + 1) && at(X0 + tx, Y0 + ty + 1) !== 3 || (sol(tx - 1, ty) !== sol(tx + 1, ty) && !(sol(tx, ty + 1))); if (side && sol(tx - 1, ty)) g.rotate(Math.PI / 2); else if (side && sol(tx + 1, ty)) g.rotate(-Math.PI / 2); else if (dn) g.rotate(Math.PI); g.drawImage(thorn(r.z, (rnd(tx, ty, 2) * 3) | 0), -8, -10); g.restore(); }
       if (v === 0 && sol(tx, ty + 1)) { const q = rnd(tx, ty, 1), br = at(X0 + tx, Y0 + ty + 1) === 6; for (let i = 0; i < (br ? 1 : 3); i++) tufts.push([X + 2 + rnd(tx, ty, 11 + i) * 12, Y + T + 1, (rnd(tx, ty, 21 + i) * 6) | 0]); let n = 0; while (n < 7 && v === 0 && at(X0 + tx, Y0 + ty - n) === 0) n++; const edge = !sol(tx - 1, ty + 1) || !sol(tx + 1, ty + 1); if (q > .8 && !edge) { const p = prop(r.z, n > 6 ? (rnd(tx, ty, 8) * 3) | 0 : 2); if (p.height < n * 16 + 40) { gb.save(); gb.translate(X + 8, Y + T + 3); if (rnd(tx, ty, 9) > .5) gb.scale(-1, 1); gb.drawImage(p, -p.width >> 1, -p.height); gb.restore(); } } }
       if (v === 0 && sol(tx, ty - 1) && rnd(tx, ty, 3) > .45) ceil.push([X + rnd(tx, ty, 4) * 14, Y - 2, 10 + rnd(tx, ty, 7) ** 2 * 46]);
@@ -115,13 +116,14 @@
 
   function draw(g, w, r, cam, vw, vh, t, movers) {
     const b = bg(r.z); g.drawImage(b.sky, 0, 0, vw, vh); const rx = cam.x - r.x * T, ry = cam.y - r.y * T, hy = max(1, r.h * T - vh);
-    for (const l of b.layers) { const x = -(((cam.x * l.par) % LW + LW) % LW), y = vh - LH + 26 - (ry / hy - .5) * l.par * 50; for (let X = x; X < vw; X += LW) g.drawImage(l.cv, X | 0, y | 0); }
+    for (const l of b.layers) { const x = -(((cam.x * l.par) % LW + LW) % LW), y = vh - LH + 26 - (hy > 1 ? min(1, max(0, ry / hy)) - .5 : 0) * l.par * 50; for (let X = x; X < vw; X += LW) g.drawImage(l.cv, X | 0, y | 0); }
     // rayos de luz
     if (r.z !== 2) { g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const a = .05 + .035 * sin(t / 110 + i * 2), x = ((i * 190 - cam.x * .4) % 900 + 900) % 900 - 190; g.fillStyle = `rgba(${rgb(BIO[r.z].luz)},${a})`; g.beginPath(); g.moveTo(x + 120, 0); g.lineTo(x + 165 + i * 7, 0); g.lineTo(x + 30 + i * 7, vh); g.lineTo(x - 50, vh); g.fill(); } g.globalCompositeOperation = 'source-over'; }
     const o = room(w, r), sx = max(0, rx | 0), sy = max(0, ry | 0), ox = r.x * T - cam.x, oy = r.y * T - cam.y; g.fillStyle = BIO[r.z].roca[0];
     g.drawImage(o.back, ox | 0, oy | 0);
     for (const [x, y, L] of o.ceil) { const X = x + ox, Y = y + oy; if (X < -9 || X > vw + 9 || Y > vh || Y + L < 0) continue; const P = BIO[r.z].pasto; for (let q = 0; q < L; q += 2) { g.fillStyle = P[q > L - 5 ? 4 : q % 6 < 2 ? 3 : 1]; g.fillRect((X + sin(t / 50 + x + q / 12) * q * .07) | 0, (Y + q) | 0, q % 6 === 2 ? 3 : 1, 2); } }
-    g.drawImage(o.front, ox | 0, oy | 0); return o;
+    g.drawImage(o.front, ox | 0, oy | 0); g.fillStyle = BIO[r.z].roca[0]; const ex = ox + r.w * T, ey = oy + r.h * T; if (oy > 0) g.fillRect(0, 0, vw, oy); if (ey < vh) g.fillRect(0, ey, vw, vh - ey); if (ox > 0) g.fillRect(0, 0, ox, vh); if (ex < vw) g.fillRect(ex, 0, vw - ex, vh); // la sacudida no enseña lo de fuera
+    return o;
   }
   function over(g, o, r, cam, vw, vh, t, movers) {
     const ox = r.x * T - cam.x, oy = r.y * T - cam.y; 
@@ -129,5 +131,5 @@
   }
   // Luz: penumbra de la sala multiplicada por las luces
   let buf; function lights(g, r, L, vw, vh, cam) { if (!buf || buf.width !== vw) buf = canvas(vw, vh); const q = buf.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.fillStyle = BIO[r.z].amb; q.fillRect(0, 0, vw, vh); q.globalCompositeOperation = 'lighter'; for (const l of L) { const c = Px.light(l.r, l.c, l.p ?? .6), x = l.x - cam.x - c.width / 2, y = l.y - cam.y - c.width / 2; if (x < vw && y < vh && x > -c.width && y > -c.width) q.drawImage(c, x | 0, y | 0); } g.globalCompositeOperation = 'multiply'; g.drawImage(buf, 0, 0); g.globalCompositeOperation = 'lighter'; for (const l of L) if (l.g) { const c = Px.light(l.r * .6, l.c, l.g); g.drawImage(c, (l.x - cam.x - c.width / 2) | 0, (l.y - cam.y - c.width / 2) | 0); } g.globalCompositeOperation = 'source-over'; }
-  globalThis.Escena = { BIO, bg, room, draw, over, foreground, lights, prop };
+  globalThis.Escena = { forget: id => roomC.delete(id), BIO, bg, room, draw, over, foreground, lights, prop };
 })();

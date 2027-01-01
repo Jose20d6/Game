@@ -6,9 +6,10 @@ Tres juegos de navegador, sin instalación ni compilación: abre el `index.html`
 
 Metroidvania de plataformas en pixel art para PC, para una persona o hasta cuatro en la misma pantalla. Cuatro guardianes enmascarados despiertan en un árbol gigante cuyas estaciones se han detenido.
 
-- 22 salas conectadas en cinco zonas, mapa, 8 altares con viaje rápido y partida guardada.
+- 40 salas conectadas en cinco zonas, mapa, 15 altares con viaje rápido y partida guardada.
 - Cuatro habilidades que abren caminos: doble salto, impulso, zarpa (paredes) y canto.
-- Cinco jefes, ocho criaturas, 9 recuerdos, 5 corazones y 3 gotas antiguas.
+- Cuatro sellos de estación, guardados en desafíos de oleadas, abren la puerta de la última jefa.
+- Cinco jefes, doce criaturas, 8 reliquias, 23 recuerdos, 7 corazones y 5 gotas antiguas. Parte está tras paredes falsas.
 
 | | Solo | Mando |
 |---|---|---|
@@ -27,7 +28,7 @@ Código: `js/fisica.js` (movimiento), `js/mundo.js` (mapa), `js/arte.js` (person
 Pruebas:
 
 - `node tools/alcance.js`: recorre el mapa con la física real y comprueba qué se alcanza con cada habilidad.
-- `node tools/probar.js`: bots contra los jefes, guion de mecánicas y cuatro jugadores al azar (necesita Playwright).
+- `node tools/probar.js`: bots contra los jefes, bots contra los desafíos, guion de mecánicas y cuatro jugadores al azar (necesita Playwright).
 
 ## Otros
 

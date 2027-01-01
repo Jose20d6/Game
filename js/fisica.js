@@ -2,8 +2,8 @@
 (function (root) {
   const T = 16, HW = 5, HH = 7; // medio ancho y medio alto del cuerpo
   const K = { g: .32, fall: 5.6, run: 1.95, acc: .32, jump: 6.15, jump2: 5.5, dash: 5.3, dashT: 10, dashCd: 26, slide: 1.1, wjx: 2.7, wjy: 5.7, bounce: 8.6, coy: 7, buf: 7 };
-  // Casillas: 1 roca, 2 tabla, 3 espinas, 4 agrietada, 5 cristal, 6 sillería, 7 puerta de jefe, 8 seta elástica, 9 y 10 raíces
-  const hard = v => v === 1 || (v >= 4 && v <= 10);
+  // Casillas: 1 roca, 2 tabla, 3 espinas, 4 agrietada, 5 cristal, 6 sillería, 7 puerta de jefe, 8 seta elástica, 9 y 10 raíces, 11 pared falsa, 12 puerta de los sellos
+  const hard = v => v === 1 || (v >= 4 && v <= 12);
   const body = (x, y) => ({ x, y, vx: 0, vy: 0, face: 1, ground: 0, coy: 0, buf: 0, jumps: 1, dash: 0, dcd: 0, adash: 1, wall: 0, lock: 0, drop: 0, spike: 0, held: 0 });
 
   // w.at(tx, ty) da la casilla; in: { x, jump, held, down, dash }; ab: { doble, impulso, garra }
