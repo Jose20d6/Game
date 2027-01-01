@@ -1,136 +1,69 @@
-// Interfaz, controles y bucle principal.
-{
-  const $ = id => document.getElementById(id), S = Sprites, { W, H, SEA, T } = World;
-  const cv = $('c'), g = cv.getContext('2d'), I = G.input, touchy = matchMedia('(pointer:coarse)').matches;
-  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-  const copy = c => { const d = Px.canvas(c.width, c.height); d.getContext('2d').drawImage(c, 0, 0); return d; };
-  let paused = false, onClose = null, last = {}, scale = 1;
+// Menús, diálogos, mapa y bucle principal. Todo se maneja con teclado, mando o ratón.
+(function () {
+  const $ = id => document.getElementById(id), S = Arte, GU = S.GU, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'); let view = 'title', back = null, slots = [], travelAt = null, sel = 0, lines = [], tT, fT, joinFrom = 'title', acc = 0, prev = 0;
+  document.documentElement.style.setProperty('--pet', `url(${S.petalo[1].toDataURL()})`);
+  const VIEWS = ['title', 'join', 'pause', 'map', 'say', 'gift', 'help', 'end'];
+  function show(v, focus) { view = v; for (const k of VIEWS) $(k).hidden = k !== v; if (v) { G.mode0 ??= G.mode; if (v !== 'title') G.mode = 'menu'; const b = [...$(v).querySelectorAll('button:not([disabled])')]; (b.find(x => x.id === focus) || b[0])?.focus({ preventScroll: true }); } else { G.mode = 'juego'; document.activeElement?.blur(); } Ctl.flush(); Snd.rest(0); }
+  const play = () => show(null);
+  const menu = (el, items) => { $(el).innerHTML = items.map(([id, t]) => `<button id="${id}">${t}</button>`).join(''); items.forEach(([id, , f]) => $(id).onclick = () => { Snd.start(); Snd.play('ok'); f(); }); };
+  const on = (id, f) => $(id).onclick = () => { Snd.start(); Snd.play('ok'); f(); };
+  const SOLO = [{ dev: 'S', u: 0 }];
 
-  // --- mensajes
-  let tt, zt; const queue = [];
-  function toast(m, long) { if (queue.some(q => q[0] === m) || (tt && $('toast').textContent === m)) return; queue.push([m, long ? 5200 : 2600]); if (queue.length > 3) queue.shift(); if (!tt) pump(); }
-  function pump() { const q = queue.shift(); if (!q) { tt = 0; $('toast').classList.remove('on'); return; } $('toast').textContent = q[0]; $('toast').classList.add('on'); tt = setTimeout(pump, q[1]); }
-  function zone(n) { $('zone').textContent = n; $('zone').classList.add('on'); clearTimeout(zt); zt = setTimeout(() => $('zone').classList.remove('on'), 2400); }
+  function title() {
+    G.toTitle(); $('bossname').textContent = ''; const d = G.read(); G.mode = 'titulo';
+    const m = [d && ['tcont', 'Continuar', () => startSolo(d)], ['tsolo', d ? 'Nueva partida' : 'Jugar solo', () => d && !G.sure ? (G.sure = 1, $('tsolo').textContent = '¿Borrar la partida guardada? Pulsa otra vez') : (G.sure = 0, startSolo(G.fresh()))], ['tcoop', d ? 'Continuar en cooperativo' : 'Cooperativo, 2 a 4 jugadores', () => join('title')], ['thelp', 'Controles', () => help('title')], ['tson', 'Sonido: ' + (Snd.on ? 'sí' : 'no'), () => { sound(); $('tson').textContent = 'Sonido: ' + (Snd.on ? 'sí' : 'no'); }]].filter(Boolean);
+    menu('tmenu', m); G.sure = 0; show('title');
+  }
+  const sound = () => { Snd.set(!Snd.on); try { localStorage.setItem('savia.sonido', Snd.on ? 1 : 0); } catch {} };
+  function startSolo(d) { G.begin(d, SOLO.map(s => ({ ...s, u: slots[0]?.u ?? 0 }))); play(); G.enterName?.(); }
 
-  // --- Octavio habla (tutorial): no detiene el juego
-  function talk(s) {
-    $('talk').hidden = !s; document.body.classList.toggle('talking', !!s); if (!s) return; if (!$('face').firstChild) $('face').append(copy(S.pulpo[0]));
-    $('talkT').textContent = s.say; const k = touchy ? s.tap : s.key; $('talkK').innerHTML = k ? `<b>${k[0]}</b>${k[1]}` : ''; $('talkN').hidden = s.wait; $('talkN').textContent = s.n === s.total - 1 ? 'A bucear' : 'Siguiente';
+  // --- sala de jugadores
+  function join(from) { joinFrom = from; if (from === 'pause') slots = G.slots.map(s => ({ ...s, dev: s.dev === 'S' ? 'A' : s.dev })); else slots = []; show('join', 'jgo'); cards(); }
+  function cards() {
+    $('slots').innerHTML = [0, 1, 2, 3].map(i => { const s = slots[i]; return s ? `<div class="slot"><canvas width="34" height="36" data-u="${s.u}"></canvas><b style="color:${GU[s.u].luz}">${GU[s.u].n}</b><span>${GU[s.u].s}</span><span>${Ctl.name(s.dev)}</span></div>` : `<div class="slot no">${i === slots.length ? 'Pulsa saltar<br>para entrar' : 'Libre'}</div>`; }).join('');
+    $('zones').innerHTML = ['A', 'B', 'C', 'D'].map(z => { const k = Ctl.keys(z); return `<span>${Ctl.name(z)}: ${k[0]}, saltar <i>${k[1]}</i>, atacar <i>${k[2]}</i></span>`; }).join('') + `<span style="grid-column:1/3">${Ctl.pads() ? `Mandos conectados: ${Ctl.pads()}. Saltar es <i>A</i>.` : 'Si usas mandos, pulsa un botón para que aparezcan.'} Izquierda y derecha cambian de guardián; atacar, salir.</span>`; $('jgo').disabled = !slots.length; $('jgo').textContent = joinFrom === 'pause' ? 'Seguir jugando' : 'Empezar'; pics();
   }
-  for (const [id, f] of [['talkN', 'tutNext'], ['talkS', 'tutSkip']]) $(id).addEventListener('click', () => { document.activeElement.blur(); G[f](); });
+  const pics = () => document.querySelectorAll('#slots canvas').forEach(c => { const g = c.getContext('2d'); g.clearRect(0, 0, 34, 36); g.drawImage(S.guardian[c.dataset.u].quieto[(G.t / 8 | 0) % 6], 0, 0); });
+  function joinTick() {
+    let ch = 0; for (const d of Ctl.list()) { const I = Ctl.read(d), i = slots.findIndex(s => s.dev === d); if (i < 0) { if (I.jump && slots.length < 4) { slots.push({ dev: d, u: [0, 1, 2, 3].find(u => !slots.some(s => s.u === u)) }); Snd.start(); Snd.play('ok'); ch = 1; } } else { if (I.e.l || I.e.r) { let u = slots[i].u; do u = (u + (I.e.r ? 1 : 3)) % 4; while (u !== slots[i].u && slots.some(s => s.u === u)); slots[i].u = u; Snd.play('menu'); ch = 1; } if (I.atk) { slots.splice(i, 1); ch = 1; } if (I.e.start) { go(); return; } } }
+    if (ch) { cards(); $('jgo').focus(); } if (G.t % 8 === 0) pics(); const n = Ctl.pads(); if (n !== joinTick.n) { joinTick.n = n; cards(); }
+  }
+  function go() { if (!slots.length) return; const s = slots.length === 1 && joinFrom !== 'pause' ? [{ ...slots[0] }] : slots.map(s => ({ ...s })); if (joinFrom === 'pause') G.party(s); else G.begin(G.read() || G.fresh(), s); play(); }
+  on('jgo', go); on('jback', () => joinFrom === 'pause' ? pause() : title());
 
-  // --- ventanas
-  function open(html, { slim = false, close = null } = {}) {
-    $('box').innerHTML = html; $('box').className = slim ? 'slim' : ''; $('panel').hidden = false; $('box').scrollTop = 0; paused = true; onClose = close; clear();
-    $('box').querySelectorAll('[data-s]').forEach(e => e.replaceWith(copy(e.dataset.s.split('.').reduce((o, k) => o[k], S))));
-    ($('box').querySelector('.main') || $('box')).focus({ preventScroll: true });
-  }
-  function shut() { if ($('panel').hidden) return; $('panel').hidden = true; paused = false; const f = onClose; onClose = null; f?.(); sync(true); }
-  const act = {}; $('box').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { const [k, v] = b.dataset.a.split(':'); act[k](v); } });
-  const back = (t = 'Seguir') => `<button class="main" data-a="shut">${t}</button>`;
-  act.shut = shut;
+  // --- pausa, mapa, controles
+  function pause() { if (G.mode === 'muerte') return; menu('pmenu', [['pgo', 'Continuar', play], ['pmap', 'Mapa', () => map(null)], ['pjoin', 'Jugadores', () => join('pause')], ['phelp', 'Controles', () => help('pause')], ['pson', 'Sonido: ' + (Snd.on ? 'sí' : 'no'), () => { sound(); $('pson').textContent = 'Sonido: ' + (Snd.on ? 'sí' : 'no'); }], ['pquit', 'Guardar y salir', () => { G.save(); title(); }]]); const D = G.D, m = D.time / 3600 | 0; $('pstat').textContent = `${G.pct()} % explorado, ${m < 60 ? m + ' min' : (m / 60 | 0) + ' h ' + m % 60 + ' min'}. Se vuelve siempre al último altar.`; show('pause'); Snd.rest(1); }
+  const LEG = [['#63e0a0', 'altar'], ['#dc4f42', 'guardián enfermo'], ['#ff5a8a', 'corazón'], ['#35c8d8', 'gota antigua'], ['#ffe27a', 'recuerdo'], ['#ffc2bd', 'Abuela Cereza']];
+  function map(at) { travelAt = at; const A = [...G.D.altars].sort((a, b) => a - b); sel = at ?? G.D.at; $('mapt').textContent = at === null ? 'Mapa' : 'Descanso'; $('mapl').innerHTML = LEG.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join(''); show('map'); mapDraw(); }
+  function mapDraw() { G.map($('mapc'), travelAt === null ? null : sel); const n = G.D.altars.length, w = G.W.ents.find(e => e.t === 'altar' && e.id === sel), r = G.W.rooms.find(r => r.id === w.room); $('maph').textContent = travelAt === null ? 'Atacar o Escape para cerrar' : n < 2 ? 'Vida y savia llenas. Saltar para seguir.' : sel === travelAt ? 'Izquierda y derecha para elegir otro altar. Saltar para seguir aquí.' : `Saltar para viajar a ${r.name}`; }
+  function mapTick(n) { if (travelAt !== null && (n.l || n.r)) { const A = [...G.D.altars].sort((a, b) => a - b); sel = A[(A.indexOf(sel) + (n.r ? 1 : A.length - 1)) % A.length]; Snd.play('menu'); mapDraw(); } if (n.ok) { if (travelAt !== null && sel !== travelAt) { Snd.play('altar'); G.travel(sel); } play(); } if (n.back) play(); }
+  $('map').onclick = () => mapTick({ ok: 1 });
+  function help(from) { back = from; $('helpt').innerHTML = [['Solo', ''], ['Moverse', 'WASD o flechas'], ['Saltar', 'Espacio, Z'], ['Atacar', 'J, X'], ['Impulso', 'K, C, Mayús izquierda'], ['Usar altar o hablar', 'Arriba'], ['Curarse', 'Mantener abajo en el suelo, con savia'], ['Bajar de una tabla', 'Abajo y saltar'], ['Mapa y pausa', 'M, Escape'], ['Mando', 'A salta, X ataca, B impulsa, Select abre el mapa'], ['En grupo', 'Cada zona de teclado sale en «¿Quién juega?»']].map(([a, b]) => b ? `<span>${a}</span><i>${b}</i>` : '').join(''); show('help'); }
+  on('hback', () => back === 'pause' ? pause() : title());
 
-  const LINES = ['¿El agua? Fría. ¿Yo? Ocho brazos y ninguna manga.', 'Trae cobre y te lo cambio por cosas que no se hunden. Bueno, que se hunden bien.', 'No le digas a nadie que uso la gorra de la farera.', 'Si ves una lucecita sola en la Fosa, no la toques. Tiene dientes detrás.', 'Yo te esperaría abajo, pero alguien tiene que cuidar el toldo.'];
-  function shop(keep) {
-    const top = $('box').scrollTop, D = G.D, line = G.tut() && !G.lv('tanque') ? 'Empieza por el tanque: más aire, menos sustos. Yo pongo el cobre que falta.' : LINES[(D.deaths + Object.keys(D.up).length) % LINES.length], cost = c => Object.entries(c).map(([k, n]) => `<span class="${D.mats[k] < n ? 'no' : ''}"><i data-s="item.${k}"></i>${n}</span>`).join('');
-    open(`<div class="head"><i data-s="pulpo.0"></i><p><b>Octavio</b><br>${line}</p></div>
-      <div class="cost">Guardado: ${Object.keys(D.mats).map(k => `<span><i data-s="item.${k}"></i>${D.mats[k]} ${k}</span>`).join('')}</div>
-      <div>${G.UP.map(u => { const l = G.lv(u.id), c = u.cost[l], ok = c && Object.keys(c).every(k => D.mats[k] >= c[k]); return `<div class="up"><b>${u.name}<span class="pips">${u.cost.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span></b><p>${c ? u.does[l + 1] : u.does[l]}</p>${c ? `<div class="cost">${cost(c)}</div>` : '<p>Al máximo</p>'}${c ? `<button data-a="buy:${u.id}" ${ok ? '' : 'disabled'}>Mejorar</button>` : ''}</div>`; }).join('')}</div>
-      <div class="menu">${D.bells.some((b, i) => b && i) ? '<button data-a="travel">Viajar en campana</button>' : ''}${back('Al agua')}</div>`);
-    if (keep) $('box').scrollTop = top;
-  }
-  act.buy = id => { if (G.buy(id)) shop(true); };
-  const BELLS = ['El faro', 'Bosque de algas', 'Ciudad hundida', 'La Fosa', 'Guarida de la Reina'];
-  function travel() { open(`<h2>Campana de buceo</h2><p>Aire y vida al máximo. ¿Adónde vas?</p><div class="col">${BELLS.map((n, i) => G.D.bells[i] ? `<button data-a="ride:${i}" ${i === G.D.bell ? 'disabled' : ''}>${n}${i === G.D.bell ? ' (estás aquí)' : ''}</button>` : '').join('')}</div>${back('Quedarme')}`, { slim: true }); }
-  act.travel = travel; act.ride = i => { shut(); G.travel(+i); };
-  function letter(i) { open(`<h2>Mensaje en una botella</h2><p class="letter">${esc(G.LETTERS[i])}</p><p>${G.D.letters.length} de ${G.LETTERS.length} encontrados</p>${back()}`, { slim: true }); }
-  function card(t, m, c) { open(`<h2>${t}</h2><i style="width:56px;height:56px;background:${c};box-shadow:0 0 0 4px #120c24,0 0 40px ${c}"></i><p>${m}</p>${back()}`, { slim: true }); }
-  const lampCard = l => card(`Luz ${l.name.toLowerCase()}`, `${l.does}<br><br>${touchy ? 'Toca su color abajo para usarla.' : `Cambia de color con Q, la rueda del ratón o la tecla ${G.LAMPS.indexOf(l) + 1}.`}`, l.c);
-  function diary() { open(`<h2>Diario de la farera</h2>${G.D.letters.length ? G.D.letters.map(i => `<p class="letter">${esc(G.LETTERS[i])}</p>`).join('') : '<p>Aún no has encontrado ninguna botella.</p>'}<button data-a="pause">Volver</button>`); }
-  act.diary = diary;
-  function pause() {
-    const D = G.D; open(`<h2>Pausa</h2><div class="col">${back()}<button data-a="map">Mapa</button><button data-a="diary">Diario (${D.letters.length} de ${G.LETTERS.length})</button><button data-a="${G.tut() ? 'skip' : 'redo'}">${G.tut() ? 'Saltar tutorial' : 'Repetir tutorial'}</button><button data-a="sound">Sonido: ${Snd.on ? 'sí' : 'no'}</button><button data-a="home">Guardar y salir</button></div>
-      <div class="keys">${(touchy ? [['Izquierda', 'arrastra para nadar'], ['Arpón', 'pica, ataca y apunta solo'], ['Colores', 'toca para cambiar la luz']] : [['WASD', 'nadar'], ['Clic o J', 'arpón'], ['Q o 1-4', 'color de la luz'], ['Espacio', 'impulso'], ['E', 'usar'], ['M', 'mapa'], ['Esc', 'pausa']]).map(k => `<b>${k[0]}</b><span>${k[1]}</span>`).join('')}</div>`, { slim: true });
-  }
-  act.pause = pause; act.sound = () => { Snd.set(!Snd.on); try { localStorage.setItem('farohondo.sonido', Snd.on ? '1' : '0'); } catch { /* da igual */ } pause(); };
-  act.redo = () => { shut(); G.tutRedo(); }; act.skip = () => { shut(); G.tutSkip(); };
-  act.home = () => { G.save(); talk(null); shut(); G.mode = 'titulo'; Snd.tension(0); title(); };
-  function map() {
-    open(`<h2>Mapa</h2><canvas class="map"></canvas><div class="key"><span><i style="background:#fff"></i>Tú</span><span><i style="background:#ffc850"></i>Campana</span>${G.D.lost ? '<span><i style="background:#ff6ad0"></i>Tu bolsa</span>' : ''}<span><i style="background:#4a90e8"></i>Zarza</span><span><i style="background:#ff5a50"></i>Ojo</span><span><i style="background:#be6aff"></i>Piedra fantasma</span></div>${back()}`, { slim: true });
-    const c = $('box').querySelector('.map'), q = c.getContext('2d'), z = 3, m = G.world.m, D = G.D; c.width = W * z; c.height = H * z; q.fillStyle = '#120c24'; q.fillRect(0, 0, c.width, c.height);
-    const col = ['#2f7fb0', '#1f6e6a', '#3c3f94', '#2a1c5a'], gate = { 3: '#4a90e8', 4: '#ff5a50', 5: '#be6aff' };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!D.seen[(y >> 1) * 40 + (x >> 1)]) continue; const v = m[y * W + x]; q.fillStyle = gate[v] || (v ? '#6a5a9a' : y < SEA ? '#e07a80' : col[World.zoneAt(y)]); if (v === 1 && [m[y * W + x + 1], m[y * W + x - 1], m[y * W + x + W], m[y * W + x - W]].every(n => n === 1)) q.fillStyle = '#2c2450'; q.fillRect(x * z, y * z, z, z); }
-    const dot = (x, y, c, r = 8) => { q.fillStyle = '#120c24'; q.fillRect(x * z - r / 2 - 2, y * z - r / 2 - 2, r + 4, r + 4); q.fillStyle = c; q.fillRect(x * z - r / 2, y * z - r / 2, r, r); };
-    G.world.bells.forEach((b, i) => D.bells[i] && dot(b.x, b.y, '#ffc850')); if (D.lost) dot(D.lost.x / T, D.lost.y / T, '#ff6ad0'); dot(G.P.x / T, G.P.y / T, '#ffffff', 9);
-  }
-  act.map = map;
-  function ending() {
-    const D = G.D, m = Math.round(D.end / 60);
-    open(`<h2>El faro vuelve a brillar</h2><p>Esa noche, por primera vez en años, los barcos encuentran el puerto.</p><p>Desde el fondo contestan: tres destellos, pausa, tres destellos. Le dejaste una luz.</p><p>Tiempo: ${m} ${m === 1 ? 'minuto' : 'minutos'}. Botellas: ${D.letters.length} de ${G.LETTERS.length}. Cofres: ${D.chests.length} de ${G.world.chests.length}.</p>${back('Seguir explorando')}`, { slim: true, close: () => { G.begin(D); } });
-  }
+  // --- diálogos
+  function say(l) { lines = l; const g = $('sayc').getContext('2d'); g.clearRect(0, 0, 44, 40); g.drawImage(S.abuela[0], 48, 26, 44, 40, 0, 0, 44, 40); next(); show('say'); } function next() { if (!lines.length) { play(); return; } $('sayt').textContent = lines.shift(); } on('sayn', next);
+  function gift(k, p) { const d = G.DON[k], K = Ctl.keys(p.dev); $('giftn').textContent = d.n; $('giftd').textContent = d.d; $('giftk').textContent = { doble: `En el aire, pulsa ${K[1]} otra vez.`, impulso: `Pulsa ${K[3]}.`, garra: `Empuja contra la pared y pulsa ${K[1]}.`, canto: `Mantén ${K[2]} un instante y suelta.` }[k]; const g = $('giftc').getContext('2d'); g.clearRect(0, 0, 64, 64); const A = S.guardian[p.u]; g.drawImage({ doble: A.sube, impulso: A.impulso, garra: A.pared, canto: A.ataca }[k][0], 15, 14); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.fillStyle = i % 2 ? '#fff6e0' : p.g.luz; g.fillRect(31 + Math.cos(a) * 29 | 0, 31 + Math.sin(a) * 29 | 0, 3, 3); } show('gift'); } on('gifto', play);
+  function found(a, b) { const f = $('found'); f.children[0].textContent = a; f.children[1].textContent = b; f.classList.add('on'); clearTimeout(fT); fT = setTimeout(() => f.classList.remove('on'), 6500); }
+  function toast(s) { const t = $('toast'); if (t.textContent === s && t.classList.contains('on')) return; t.textContent = s; t.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('on'), 3400); }
+  function zone(a, b) { const z = $('zone'); z.children[0].textContent = a; z.children[1].textContent = b; z.classList.remove('on'); if (G.mode === 'titulo') return; void z.offsetWidth; z.classList.add('on'); }
+  function ending() { setTimeout(() => { const D = G.D, m = D.time / 3600 | 0; $('endt').textContent = 'La Quinta Hermana se quita la máscara y se sienta, por fin, a la sombra. Abajo brota la primavera. Arriba cae la primera nieve que no duele.'; $('ends').textContent = `${G.pct()} % explorado en ${m} minutos, con ${D.deaths} ${D.deaths === 1 ? 'caída' : 'caídas'} y ${D.mem.length} de 9 recuerdos.`; show('end'); Snd.play('don'); }, 1800); } on('endgo', play); on('endti', title);
 
-  // --- marcador
-  function sync(force) {
-    const { P, D } = G; if (!P || !D) return; const m = G.max(), set = (k, v, f) => { if (force || last[k] !== v) { last[k] = v; f(v); } };
-    set('hp', P.hp + '/' + m.hp, () => { $('hearts').replaceChildren(...Array.from({ length: m.hp }, (_, i) => copy(S.corazon[+(i < P.hp)]))); $('hearts').setAttribute('aria-label', `Vida: ${P.hp} de ${m.hp}`); });
-    set('air', Math.ceil(P.air), v => { $('air').style.setProperty('--v', P.air / m.air * 100 + '%'); $('air').lastElementChild.textContent = 'Aire ' + v; $('air').className = P.air < 15 ? 'low' : ''; });
-    set('bag', G.bagN() + '/' + m.bag + JSON.stringify(P.bag), () => { $('bag').innerHTML = `<span>Bolsa ${G.bagN()}/${m.bag}</span>`; for (const k in P.bag) if (P.bag[k]) { const s = document.createElement('span'); s.append(copy(S.item[k]), P.bag[k]); $('bag').append(s); } });
-    set('depth', Math.max(0, Math.round((P.y / T - SEA) * 2)), v => $('depth').textContent = v + ' m'); set('goal', G.goal(), v => $('goal').textContent = v);
-    set('lamp', P.lamp + D.frag.join(), () => { const have = G.LAMPS.filter((_, i) => !i || D.frag[i - 1]); $('lamps').hidden = have.length < 2; $('lamps').innerHTML = have.map(l => { const i = G.LAMPS.indexOf(l); return `<button data-l="${i}" aria-pressed="${i === P.lamp}" aria-label="Luz ${l.name.toLowerCase()}" style="--c:${l.c}"><i></i><small>${i + 1}</small></button>`; }).join(''); });
-    set('near', (G.tut() && G.D.tut !== 7 ? '' : G.near?.l) || '', v => { $('use').hidden = !v; $('use').textContent = touchy ? v : `E: ${v}`; });
-    set('boss', G.boss ? G.boss.hp : -1, v => { $('boss').hidden = v < 0; $('boss').style.setProperty('--v', v / 72 * 100 + '%'); }); set('dash', !!G.lv('impulso'), v => $('tDash').hidden = !v);
-    set('mode', G.mode, v => { $('hud').hidden = v !== 'juego'; $('touch').hidden = v !== 'juego' || !touchy; });
-  }
-  globalThis.UI = { talk, toast, zone, sync, shop, travel, letter, card, lampCard, ending, touch: touchy, calm: matchMedia('(prefers-reduced-motion:reduce)').matches };
+  function signs() { const o = G.mode === 'juego' && G.things.find(o => o.t === 'cartel' && o.by), s = $('sign'); s.hidden = !o; if (!o) return; const k = Ctl.keys(o.by.dev), t = G.SIGN[o.k](k), id = o.k + k[1]; if (s.dataset.id !== id) { s.dataset.id = id; s.textContent = t; } const W = $('stage').clientWidth, h = s.offsetWidth / 2 + 8; s.style.left = Math.max(h, Math.min(W - h, (o.x - G.cam.x) / 512 * W)) + 'px'; s.style.top = (o.y - G.cam.y - 38) / 288 * 100 + '%'; }
 
-  // --- teclado, ratón y táctil
-  const keys = new Set(), dir = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
-  const steer = () => { I.x = I.y = 0; for (const k of keys) if (dir[k]) { I.x += dir[k][0]; I.y += dir[k][1]; } };
-  function clear() { keys.clear(); I.x = I.y = 0; I.fire = I.dash = false; sid = null; $('stick').hidden = true; }
-  let sid = null, so = [0, 0];
-  const use = () => { if (G.tut() && !$('talkN').hidden && !paused && G.mode === 'juego') { G.tutNext(); return; } const n = G.near; if (n && G.mode === 'juego' && !paused) n.f(); };
-  addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); Snd.start();
-    if (paused) { if (k === 'escape' || k === 'm') { e.preventDefault(); shut(); } return; } if (G.mode !== 'juego') return;
-    if (dir[k]) { e.preventDefault(); keys.add(k); if (k.startsWith('arrow')) I.aim = null; steer(); return; } if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
-    if (k === 'j' || k === 'x') { I.aim = null; I.fire = true; } else if (k === ' ' || k === 'shift') { e.preventDefault(); I.dash = true; } else if (k === 'e' || k === 'f' || k === 'enter') { e.preventDefault(); use(); } else if (k === 'q') G.nextLamp(1); else if (k >= '1' && k <= '4') G.setLamp(k - 1); else if (k === 'm') map(); else if (k === 'escape' || k === 'p') pause();
-  });
-  addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys.delete(k); steer(); if (k === 'j' || k === 'x') I.fire = false; });
-  addEventListener('blur', () => { clear(); if (G.mode === 'juego' && !paused) pause(); });
-  const r = () => cv.width / innerWidth;
-  cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') I.aim = { x: e.clientX * r(), y: e.clientY * r() }; else if (e.pointerId === sid) { let x = e.clientX - so[0], y = e.clientY - so[1]; const q = Math.hypot(x, y), m = 44; if (q > m) { x *= m / q; y *= m / q; } I.x = q < 8 ? 0 : x / m; I.y = q < 8 ? 0 : y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; } });
-  cv.addEventListener('pointerdown', e => { Snd.start(); if (G.mode !== 'juego' || paused) return; if (e.pointerType === 'mouse') { I.aim = { x: e.clientX * r(), y: e.clientY * r() }; if (e.button === 0) I.fire = true; if (e.button === 2) G.nextLamp(1); } else if (sid === null) { sid = e.pointerId; so = [e.clientX, e.clientY]; I.aim = null; cv.setPointerCapture(sid); const s = $('stick'); s.hidden = false; s.style.left = so[0] + 'px'; s.style.top = so[1] + 'px'; s.firstElementChild.style.transform = ''; } });
-  const up = e => { if (e.pointerId === sid) { sid = null; I.x = I.y = 0; $('stick').hidden = true; } else if (e.pointerType === 'mouse') I.fire = false; };
-  addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('wheel', e => { if (!paused && G.mode === 'juego' && Math.abs(e.deltaY) > 4 && performance.now() - (last.wheel || 0) > 160) { last.wheel = performance.now(); G.nextLamp(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
-  $('tFire').addEventListener('pointerdown', e => { e.preventDefault(); I.aim = null; I.fire = true; }); for (const v of ['pointerup', 'pointercancel', 'pointerleave']) $('tFire').addEventListener(v, () => I.fire = false);
-  $('tDash').addEventListener('pointerdown', () => I.dash = true);
-  $('lamps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { G.setLamp(+b.dataset.l); document.activeElement.blur(); } });
-  $('use').addEventListener('click', () => { document.activeElement.blur(); use(); }); $('bMap').addEventListener('click', map); $('bPause').addEventListener('click', pause);
-
-  // --- título
-  function title() { const s = G.D = G.read(); $('title').hidden = false; $('hud').hidden = $('touch').hidden = true; $('go').textContent = s ? 'Continuar' : 'Bucear'; $('new').hidden = !s; }
-  function play(d) { Snd.start(); $('title').hidden = true; last = {}; document.activeElement?.blur(); G.begin(d); }
-  $('go').addEventListener('click', () => play(G.D || G.fresh()));
-  $('new').addEventListener('click', () => open(`<h2>¿Empezar de nuevo?</h2><p>Se borrará la partida guardada.</p><div class="menu"><button data-a="shut">Cancelar</button><button class="main" data-a="wipe">Borrar y empezar</button></div>`, { slim: true }));
-  act.wipe = () => { shut(); play(G.fresh()); };
-
-  function resize() {
-    const d = devicePixelRatio || 1, w = innerWidth * d, h = innerHeight * d; scale = Math.max(1, Math.floor(Math.min(w / (w > h ? 330 : 205), h / (w > h ? 190 : 300))));
-    G.vw = cv.width = Math.ceil(w / scale); G.vh = cv.height = Math.ceil(h / scale); g.imageSmoothingEnabled = false; Render.resize(G.vw, G.vh); G.cam.fx = G.cam.fy = undefined; if (G.P && G.mode === 'juego') G.snap();
+  // --- entrada de menús
+  function nav() {
+    const n = { l: 0, r: 0, u: 0, d: 0, ok: 0, back: 0 }; for (const z of ['S', 'B', 'D']) { const e = Ctl.read(z).e; n.l |= !!e.l; n.r |= !!e.r; n.u |= !!e.u; n.d |= !!e.d; n.ok |= !!e.j; n.back |= z === 'S' ? !!(e.i || e.a && view === 'map') : 0; if (e.start) n.start = 1; } Ctl.read('A'); Ctl.read('C'); for (const d of Ctl.list()) if (d[0] === 'P') Ctl.read(d);
+    if (view === 'map') return mapTick(n); const b = [...$(view).querySelectorAll('button:not([disabled])')], i = b.indexOf(document.activeElement), dir = (n.d || n.r ? 1 : 0) - (n.u || n.l ? 1 : 0); if (dir && b.length) { b[(i + dir + b.length) % b.length].focus(); Snd.play('menu'); } if (n.ok) (b[i] || b[0])?.click(); else if (n.back || n.start) esc2();
   }
-  addEventListener('resize', resize); document.body.classList.toggle('touch', touchy);
-  try { Snd.set(localStorage.getItem('farohondo.sonido') !== '0'); } catch { /* con sonido */ }
-  let prev = 0, acc = 0;
-  function loop(now) {
-    requestAnimationFrame(loop); acc = Math.min(80, acc + now - prev); prev = now;
-    while (acc >= 16.6) { acc -= 16.6; if (!paused) G.tick(); }
-    G.draw(g); sync();
-  }
-  G.init(62); resize(); title();
-  const hot = globalThis.claude?.hot;
-  hot?.snapshot?.(() => ({ on: G.mode === 'juego' || G.mode === 'muerta', D: G.D }));
-  const boot = d => { if (d?.on && d.D?.v === 1) play({ ...G.fresh(), ...d.D }); };
-  if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-  requestAnimationFrame(loop);
-}
+  function esc2() { if (!view) pause(); else if (view === 'pause' || view === 'map' || view === 'gift') play(); else if (view === 'say') next(); else if (view === 'help') $('hback').click(); else if (view === 'join') $('jback').click(); }
+  addEventListener('keydown', e => { if (e.repeat) return; Snd.start(); if (e.code === 'Escape') { e.preventDefault(); esc2(); } if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!view && G.mode === 'juego') map(null); else if (view === 'map') play(); } });
+  addEventListener('pointerdown', () => Snd.start()); addEventListener('blur', () => { if (!view && G.mode === 'juego') pause(); });
+  document.addEventListener('visibilitychange', () => Snd.rest(document.hidden));
+
+  function frame(now) { requestAnimationFrame(frame); acc = Math.min(acc + now - prev, 84); prev = now; let n = 0; while (acc >= 16.6 && n++ < 5) { acc -= 16.667; Ctl.poll(); if (view) { if (view === 'join') joinTick(); else nav(); G.t++; if (view === 'title') G.tick(); } else { G.tick(); for (const p of G.P) { if (p.I?.e.start) { p.I.e.start = 0; pause(); break; } if (p.I?.e.map) { p.I.e.map = 0; map(null); break; } } } Ctl.flush(); } if (n) { G.draw(); signs(); const b = G.foes.some(e => e.boss && !e.dead); if (!b && $('bossname').textContent) $('bossname').textContent = ''; $('bossname').hidden = $('zone').hidden = !!view; Snd.music(); } }
+  globalThis.UI = { toast, zone, map, say, gift, found, ending, sync() {}, boss: n => { $('bossname').textContent = n; }, title, play, pause, get view() { return view; } };
+  try { if (localStorage.getItem('savia.sonido') === '0') Snd.set(false); } catch {}
+  function boot(d) { G.init($('c')); title(); if (d?.D?.v === 1 && d.slots) { G.begin({ ...G.fresh(), ...d.D }, d.slots); play(); pause(); } requestAnimationFrame(t => { prev = t; frame(t); }); [1, 2, 3, 4].forEach((z, i) => setTimeout(() => Escena.bg(z), 500 + i * 350)); }
+  const h = window.claude?.hot; h?.snapshot?.(() => G.mode === 'titulo' || view === 'title' ? {} : { D: G.D, slots: G.slots }); h?.ready ? h.ready(boot) : boot(h?.data);
+})();

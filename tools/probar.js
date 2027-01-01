@@ -1,16 +1,47 @@
-// Comprueba que el mundo se puede completar:  node tools/probar.js [semilla] [--mapa]
-const assert = require('assert'), Wd = require('../js/world.js');
-const seed = +process.argv[2] || 7, w = Wd.generate(seed), { W, H, m } = w;
-const reach = keys => w.flood(40, w.SEA + 1, (x, y) => y >= w.SEA - 2 && (m[y * W + x] === 0 || keys.includes(m[y * W + x])));
-const has = (r, o) => r[o.y * W + o.x] === 1;
-const steps = [[], [3], [3, 4], [3, 4, 5]], r = steps.map(reach);
-w.shards.forEach((s, i) => { assert(has(r[i], s), 'fragmento ' + i); if (i) assert(!has(r[i - 1], s), 'atajo al fragmento ' + i); });
-const jefa = { x: w.ARENA.x + 9, y: w.ARENA.y + 8 };
-assert(has(r[3], jefa) && !has(r[2], jefa), 'arena');
-w.bells.forEach((b, i) => assert(has(r[Math.max(0, b.z)], b), 'campana ' + i));
-for (const k of ['bottles', 'vents', 'nodes', 'chests']) for (const o of w[k]) assert(has(r[3], o), k + ' inalcanzable ' + JSON.stringify(o));
-w.chests.forEach(c => assert(!has(reach([3, 4, 5].filter(t => t !== c.t)), c), 'cofre sin su color'));
-assert.equal(w.bottles.length, 12);
-assert(w.chests.length >= 8, 'pocos cofres: ' + w.chests.length);
-console.log('ok semilla', seed, Object.fromEntries(['chests', 'bottles', 'vents', 'nodes', 'foes', 'flows', 'decor'].map(k => [k, w[k].length])));
-if (process.argv.includes('--mapa')) for (let y = 0; y < H; y++) console.log(String(y).padStart(3), [...m.slice(y * W, y * W + W)].map(v => ' #%zoF'[v]).join(''));
+// Pruebas del juego en un navegador sin ventana (necesita Playwright).
+//   node tools/probar.js              todo, en paralelo
+//   node tools/probar.js jefes|guion|caos
+const { chromium } = require('playwright'), path = require('path'), only = process.argv[2];
+const SIM = () => { // entradas simuladas: cada guardián lee su propio objeto
+  window.requestAnimationFrame = () => 0; window.IN = {}; window.EDGE = {};
+  Ctl.read = d => { const i = IN[d] || {}, l = EDGE[d] || {}, e = { u: i.up && !l.up }; EDGE[d] = { ...i }; return { x: i.x || 0, up: i.up, down: i.down, jump: i.jump && !l.jump, held: i.jump, atk: i.atk && !l.atk, atkH: i.atk, dash: i.dash && !l.dash, e, o: {} }; };
+  window.start = (n, ab, more) => { const d = G.fresh(); ab.forEach(k => d.ab[k] = 1); d.rooms = ['claro']; Object.assign(d, more); G.begin(d, [0, 1, 2, 3].slice(0, n).map(u => ({ u, dev: 'ABCD'[u] }))); UI.play(); };
+  window.put = (p, id, x, y) => { const r = G.W.rooms.find(r => r.id === id); Object.assign(p, { x: (r.x + x) * 16 + 8, y: (r.y + y) * 16 + 8, vx: 0, vy: 0, dash: 0 }); p.safe = { x: p.x, y: p.y }; };
+  window.run = (n, f) => { for (let i = 0; i < n; i++) { f?.(i); G.tick(); } };
+  window.brain = (p, i) => { // pelea sencilla: se acerca, golpea, salta lo que llega
+    const I = IN[p.dev] = { x: 0 }, b = G.foes.find(e => e.boss); if (!b || p.down) return; const s = Math.sin(i / 90 + p.u * 2) > 0 ? 1 : -1, dx = b.x - p.x, dy = b.y - p.y, d = Math.abs(dx), safe = ['caido', 'mareo', 'posa', 'cansa'].includes(b.st), want = b.w + 16;
+    const danger = G.haz.find(h => h.t === 'onda' && Math.abs(h.x + h.vx * 12 - p.x) < 26) || G.shots.find(s => Math.hypot(s.x + s.vx * 8 - p.x, s.y + s.vy * 8 - p.y) < 22), col = G.haz.find(h => h.t === 'columna' && Math.abs(h.x - p.x) < 24 && h.a < h.w + h.d), rush = ['carga', 'rueda', 'corre', 'pica', 'salta'].includes(b.st);
+    if (col) I.x = p.x > h0(col) ? 1 : -1; else if (rush) { I.x = -Math.sign(dx) || 1; if (d < 74) I.jump = i % 22 < 16; } else if (d > want + 6) I.x = Math.sign(dx); else if (d < want - 10 && !safe) I.x = -Math.sign(dx); else p.face = Math.sign(dx) || 1;
+    if (danger) I.jump = i % 24 < 18; if (dy < -34 && d < 90) { I.jump = i % 40 < 20 || (i % 40 > 26 && i % 40 < 38); I.up = d < 30; } if (d < b.w + 34) I.atk = i % 15 < 2; if (p.hp < G.hpMax() && p.sap >= 3 && !danger && !col && (safe ? p.hp < 3 : d > 110)) { I.down = 1; I.x = 0; I.jump = I.atk = false; }
+  }; window.h0 = c => c.x;
+};
+async function page(b) { const p = await b.newPage({ viewport: { width: 640, height: 360 } }); let bad = 0; p.on('pageerror', e => { if (bad++ < 3) console.log('ERROR', e.stack.split('\n').slice(0, 3).join(' | ')); process.exitCode = 1; }); await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForFunction(() => window.UI?.view === 'title'); await p.evaluate(SIM); return p; }
+
+async function jefes(b) {
+  const L = [['ciervo', 'nido', 15, 15, []], ['escarabajo', 'sol', 12, 15, ['doble']], ['madre', 'salon', 30, 15, ['doble', 'impulso']], ['buho', 'mirador', 31, 15, ['doble', 'impulso', 'garra']], ['marchita', 'corona', 31, 15, ['doble', 'impulso', 'garra', 'canto']]];
+  await Promise.all(L.map(async ([k, id, x, y, ab], n) => { const p = await page(b), r = await p.evaluate(([k, id, x, y, ab, n]) => { const out = []; for (const N of [1, 2, 4]) { let win = 0, sec = 0, hp = 0; const T = N === 1 ? 8 : 4; for (let t = 0; t < T; t++) { start(N, ab, { hearts: [0, 1, 2, 3].slice(0, n), blade: n > 3 ? 2 : n > 1 ? 1 : 0, met: 1 }); G.P.forEach((p, i) => put(p, id, x + i, y)); let i = 0; for (; i < 60 * 200 && !G.D.bosses.includes(k) && G.mode !== 'muerte'; i++) { G.P.forEach(p => brain(p, i)); G.tick(); } const w = G.D.bosses.includes(k); if (w) { win++; sec += i / 60; hp += G.P.reduce((s, p) => s + p.hp, 0) / N; } } out.push(`${N}j ${win}/${T}${win ? ` en ${(sec / win).toFixed(0)} s, vida ${(hp / win).toFixed(1)}` : ''}`); } return out; }, [k, id, x, y, ab, n]); console.log('jefe', k.padEnd(11), r.join(' · ')); await p.close(); }));
+}
+async function guion(b) {
+  const p = await page(b), r = await p.evaluate(() => {
+    const ok = [], t = (n, v) => ok.push([n, !!v]); const P = () => G.P[0], hold = (I, n) => { IN.A = I; run(n); IN.A = {}; run(1); };
+    start(1, []); const x0 = P().x; hold({ x: 1 }, 30); t('camina', P().x > x0 + 30); hold({ jump: 1 }, 8); t('salta', P().y < 1000 * 99 && !P().ground); run(60);
+    start(1, []); put(P(), 'tronco', 30, 33); run(5); P().face = 1; put(P(), 'tronco', 34, 33); hold({ x: 1 }, 30); hold({ atk: 1 }, 3); t('roca cerrada sin impulso', G.at ? 1 : G.W.at(3 * 32 + 36, 36 + 33) === 4);
+    start(1, ['doble', 'impulso']); put(P(), 'tronco', 34, 33); run(4); P().face = 1; hold({ x: 1, dash: 1 }, 25); t('impulso rompe la losa', G.W.at(96 + 36, 36 + 33) === 0); t('queda guardado', G.D.broke.length >= 3);
+    start(1, ['doble', 'impulso', 'garra']); { const i = G.W.m.indexOf(9), x = i % G.W.W, y = i / G.W.W | 0, r = G.W.roomAt(x, y); put(P(), r.id, x - r.x + 1, y - r.y - 1); run(20); hold({ down: 1, x: 0 }, 2); hold({ jump: 1 }, 8); run(6); IN.A = { down: 1, atk: 1 }; run(3); IN.A = {}; run(40); for (let k = 0; k < 4 && G.W.m[i]; k++) { hold({ jump: 1 }, 6); IN.A = { down: 1 }; run(14); IN.A = { down: 1, atk: 1 }; run(12); IN.A = {}; run(30); } t('zarpa corta raíces', G.W.m[i] === 0); }
+    start(1, ['canto']); for (const v of [5, 10]) { const i = G.W.m.indexOf(v), x = i % G.W.W, y = i / G.W.W | 0, r = G.W.roomAt(x, y); put(P(), r.id, x - r.x - 1, y - r.y); IN.A = { atk: 1 }; run(44); IN.A = {}; run(30); t('canto abre ' + v, G.W.m[i] === 0); }
+    start(1, []); { const r = G.W.rooms.find(r => r.id === 'sendero'); put(P(), 'sendero', 17, 13); run(30); const hp = P().hp; put(P(), 'sendero', 21, 14); P().safe = { x: (r.x + 17) * 16, y: (r.y + 13) * 16 }; run(30); t('espinas: daño y vuelta', P().hp === hp - 1 && P().x < (r.x + 19) * 16); }
+    start(1, []); P().sap = 4; P().hp = 2; run(10); hold({ down: 1 }, 60); t('curarse', P().hp === 3 && P().sap === 1);
+    start(1, [], { altars: [0, 1], at: 1 }); t('aparece en el altar', G.room.id === 'tronco'); P().hp = 1; G.hurt(P(), P().x + 5); t('muere', G.mode === 'muerte'); run(140); t('renace', G.mode === 'juego' && G.room.id === 'tronco' && P().hp === 5);
+    G.travel(0); t('viaja', G.room.id === 'claro'); run(20); hold({ up: 1 }, 2); t('altar abre el mapa', UI.view === 'map'); UI.play();
+    start(3, []); run(20); const [a, c, d] = G.P; c.hp = 1; c.inv = 0; G.hurt(c, c.x); t('semilla', c.down && G.mode === 'juego'); a.x = c.x; a.y = c.y; run(10); IN.A = { down: 1 }; run(80); IN.A = {}; t('reanima', !c.down && c.hp === 2);
+    put(a, 'sendero', 40, 9); run(3); t('el grupo cambia de sala', G.room.id === 'sendero' && Math.abs(c.x - a.x) < 40); put(d, 'sendero', 3, 15); put(a, 'sendero', 52, 15); G.lead = a; run(160); t('quien se aleja vuelve', Math.abs(d.x - a.x) < 200);
+    start(2, []); G.P.forEach((p, i) => put(p, 'nido', 15 + i, 15)); run(30); t('se cierra la sala', G.locked?.length && G.foes[0].boss); G.foes[0].st = 'quieto'; G.strike(G.foes[0], 999, 0, G.P[0]); run(200); t('se abre', !G.locked); const don = G.things.find(o => o.t === 'don'); t('deja el don', don); G.P.forEach(p => { p.x = don.x; p.y = don.y - 8; }); run(60); t('doble salto', G.D.ab.doble && UI.view === 'gift'); UI.play();
+    const s = JSON.parse(localStorage['savia.v1']); t('guardado', s.bosses[0] === 'ciervo' && s.ab.doble); start(1, [], s); put(P(), 'nido', 15, 15); run(30); t('el jefe no vuelve', !G.foes.length);
+    start(1, ['canto']); put(P(), 'corona', 31, 15); run(30); G.foes[0].st = 'quieto'; G.strike(G.foes[0], 999, 0, P()); run(200); t('final', G.D.end === 1);
+    const e = G.W.ents, all = e.filter(e => ['corazon', 'savia', 'recuerdo'].includes(e.t)); start(1, []); for (const o of all) { const r = G.W.rooms.find(r => r.id === o.room); put(P(), o.room, o.x - r.x, o.y - r.y); P().inv = 999; P().hp = 9; run(4); } t('todo se recoge', G.D.hearts.length === 5 && G.D.savia.length === 3 && G.D.mem.length === 9); return ok;
+  }); for (const [n, v] of r) { if (!v) process.exitCode = 1; } const no = r.filter(x => !x[1]); console.log(`guion: ${r.length - no.length} de ${r.length} bien`, no.length ? 'FALLAN: ' + no.map(x => x[0]).join(', ') : '');
+}
+async function caos(b) { // cuatro guardianes con entradas al azar por todas las salas
+  const p = await page(b); console.log('caos:', await p.evaluate(() => { let worst = 0, n = 0, sum = 0, out = 0; const ids = Mundo.build().rooms.map(r => r.id); start(4, ['doble', 'impulso', 'garra', 'canto'], { hearts: [0, 1, 2, 3, 4] }); for (const id of ids) { const r = G.W.rooms.find(r => r.id === id), al = G.W.ents.find(e => e.room === id) || { x: r.x + 6, y: r.y + r.h - 3 }; G.mode = 'juego'; put(G.P[0], id, al.x - r.x, al.y - r.y); G.P.forEach(p => { p.hp = 10; p.down = 0; }); run(420, i => { if (i % 12 === 0) for (const q of G.P) IN[q.dev] = { x: [-1, 0, 1, 1, -1][Math.random() * 5 | 0], jump: Math.random() < .5, atk: Math.random() < .6, dash: Math.random() < .2, down: Math.random() < .2, up: Math.random() < .1 }; if (G.mode === 'menu') UI.play(); if (i % 30 === 0) { const t = performance.now(); G.draw(); const d = performance.now() - t; worst = Math.max(worst, d); sum += d; n++; } for (const q of G.P) if (!(q.x > 0 && q.y > 0 && q.x < 4096 && q.y < 1728)) out++; }); } return `${ids.length} salas, dibujo medio ${(sum / n).toFixed(1)} ms, peor ${worst.toFixed(0)} ms, fuera del mapa ${out}`; }));
+}
+(async () => { const b = await chromium.launch(); await Promise.all(Object.entries({ jefes, guion, caos }).filter(([k]) => !only || k === only).map(([, f]) => f(b))); await b.close(); })();

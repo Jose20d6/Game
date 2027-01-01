@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Faro Hondo</title>
+<meta name="claude:search" content="Faro Hondo is a pixel art underwater exploration game in Spanish. You dive from a dark lighthouse to recover its broken lens; each fragment gives your lamp a new colour that opens paths, calms or hides you from sea creatures. Oxygen, mining, equipment upgrades, four zones, letters to find, a map and a final boss. Sunset island above, glowing caves below. Also called: metroidvania, juego de buceo, diving roguelite, submarine adventure.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Faro Hondo, juego de buceo en pixel art"></canvas>
+
+<section id="title">
+  <h1>Faro Hondo</h1>
+  <p>La lente del faro se rompió y cayó al fondo. Baja a buscarla.</p>
+  <div class="menu"><button id="go" class="main">Bucear</button><button id="new" hidden>Empezar de nuevo</button></div>
+</section>
+
+<div id="hud" hidden>
+  <div class="tl">
+    <div id="hearts" role="img"></div>
+    <div id="air" role="img"><i></i><span></span></div>
+    <div id="bag"></div>
+  </div>
+  <div class="tr"><span id="depth"></span><button id="bMap">Mapa</button><button id="bPause">Pausa</button></div>
+  <p id="goal"></p>
+  <div id="boss" hidden><b>La Reina de la Fosa</b><div><i></i></div></div>
+  <div id="lamps" role="group" aria-label="Color de la linterna"></div>
+  <button id="use" hidden></button>
+</div>
+<div id="touch" hidden>
+  <div id="stick" hidden><i></i></div>
+  <button id="tFire">Arpón</button><button id="tDash" hidden>Impulso</button>
+</div>
+<div id="talk" role="status" hidden>
+  <span id="face"></span>
+  <div><p id="talkT"></p><p id="talkK"></p></div>
+  <div class="tb"><button id="talkN" class="main">Siguiente</button><button id="talkS">Saltar tutorial</button></div>
+</div>
+<p id="toast" role="status"></p>
+<p id="zone"></p>
+<div id="panel" hidden><div id="box" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script src="js/world.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
