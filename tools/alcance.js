@@ -1,38 +1,28 @@
-// Explora el mapa con la física real y cada conjunto de habilidades.
-//   node tools/alcance.js        todo (en paralelo)      node tools/alcance.js N [--mapa]   solo el nivel N
-const F = require('../js/fisica.js'), M = require('../js/mundo.js'), { T } = F;
-const ORDER = ['doble', 'impulso', 'garra', 'canto'];
-function explore(n) {
-  const w = M.build(), { W, H, m } = w, ab = Object.fromEntries(ORDER.map((k, i) => [k, i < n]));
-  const open = { 4: ab.impulso, 5: ab.canto, 9: ab.garra, 10: ab.canto, 11: 1, 12: ab.canto };
-  const world = { at: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return 1; const v = m[y * W + x]; return open[v] ? 0 : v; } };
-  const seen = new Set(), cells = new Uint8Array(W * H), q = [];
-  const push = p => { const k = (((((Math.floor(p.y / 8) * 1024 + Math.floor(p.x / 8)) * 5 + Math.max(0, Math.min(4, Math.floor((p.vy + 6) / 2.6)))) * 2 + p.jumps) * 2 + p.adash) * 2 + p.ground) * 3 + (p.vx > .7 ? 2 : p.vx < -.7 ? 0 : 1); if (seen.has(k)) return; seen.add(k); cells[Math.floor(p.y / T) * W + Math.floor(p.x / T)] |= p.ground ? 3 : 1; q.push(p); };
-  push(F.body(w.start.x * T + 8, w.start.y * T + 8));
-  const acts = []; for (const x of [-1, 0, 1]) for (const j of [0, 1]) acts.push({ x, j }); if (ab.impulso) for (const x of [-1, 1]) acts.push({ x, j: 0, d: 1 }); acts.push({ x: 0, j: 1, down: 1 });
+// Recorre el mapa con la física real. node tools/alcance.js  ·  node tools/alcance.js 1 --mapa sala
+const { execFile } = require('child_process'), fs = require('fs'), path = require('path');
+for (const f of ['fisica', 'mundo']) (0, eval)(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'));
+const AB = [{}, { garfio: 1 }, { garfio: 1, aferrar: 1 }], WANT = [['orilla', 'bajio', 'posada', 'arrecife', 'buey', 'pozo', 'anclas', 'cueva', 'linternas'], ['linternas', 'simas', 'capilla'], ['torre', 'biblioteca', 'galeria', 'sacristia', 'coro', 'altar']];
+function explora(L) {
+  const w = Mundo.build(), ab = AB[L], T = 40, seen = new Set(), rooms = new Set(), cel = new Set(), q = []; for (let i = 0; i < w.m.length; i++) if (w.m[i] === 4) w.m[i] = 0;
+  const key = p => `${p.x / 26 | 0},${p.y / 24 | 0},${Math.round(p.vx / 5)},${Math.round(p.vy / 5)},${p.ground}${p.adash}${p.sprint}${p.dash ? 1 : 0}`, seenA = p => { const k = key(p); if (seen.has(k)) return; seen.add(k); q.push(p); };
+  seenA(Fis.fresh(w.start[0] * T + 20, w.start[1] * T + T - Fis.HH)); const fl = Math.floor, boya = p => w.boyas.some(b => Math.abs(b.x - p.x) < 46 && Math.abs(b.y - p.y - 20) < 52);
+  const A = []; for (const x of [-1, 0, 1]) for (const jump of [0, 1]) { A.push({ x, jump }); if (x) A.push({ x, jump, dash: 1 }); } A.push({ x: 1, dive: 1 }, { x: -1, dive: 1 }, { x: 0, y: 1, jump: 1 }); if (ab.garfio) A.push({ x: 1, hook: 1 }, { x: -1, hook: 1 });
   while (q.length) {
-    const p = q.pop();
-    for (const a of acts) {
-      if (a.j && !p.ground && !p.coy && !(ab.doble && p.jumps) && !(ab.garra)) continue; if (a.d && (p.dcd || (!p.ground && !p.adash))) { if (!p.dcd) continue; }
-      const c = { ...p }; let dead = false, n = a.d ? 11 : 5;
-      for (let i = 0; i < n; i++) { F.step(c, { x: a.x, jump: a.j && !i, held: 1, down: a.down, dash: a.d && !i }, world, ab); if (c.spike) { dead = true; break; } cells[Math.floor(c.y / T) * W + Math.floor(c.x / T)] |= 1; }
-      if (!dead) push(c);
+    const s = q.pop(); for (const a of A) {
+      if (a.dive && (s.ground || s.dive)) continue; if (a.hook && !Fis.argolla({ ...s, face: a.x }, w)) continue; const p = { ...s }; if ((a.dive || a.hook) && a.x) p.face = a.x; let dead = 0; const n = a.dive ? 34 : a.hook ? 32 : 6, hy = a.hook;
+      for (let k = 0; k < n; k++) {
+        const on = a.jump && !(k === 0 && s.ground && 0); Fis.step(p, { x: a.dive || a.hook ? 0 : a.x, y: a.y || 0, jump: on, jp: k === 0 && a.jump && (p.ground || p.coy || ab.aferrar), dash: a.dash, dp: k === 0 && a.dash && !p.sprint, hook: k === 0 && a.hook, dive: k === 0 && a.dive }, w, ab);
+        const cx = fl(p.x / T); for (const yy of [p.y + 30, p.y - 20, p.y + 6]) if (w.at(cx, fl(yy / T)) === 3) dead = 1; if (p.dive && boya(p)) Fis.bote(p); if (dead) break; if (p.x < 30 || p.y < 30 || p.x > w.W * T - 30 || p.y > w.H * T - 30) { dead = 1; break; }
+        const r = w.roomAt(cx, fl(p.y / T)); if (r) rooms.add(r.id); cel.add(fl(p.y / T) * w.W + cx); cel.add(fl((p.y + 30) / T) * w.W + cx); if (w.at(cx + 0, fl(p.y / T)) === 7) dead = 1; if ((a.dive && !p.dive || a.hook && !p.hook) && k) break;
+        if (w.at(fl((p.x - 20) / T), fl(p.y / T)) === 7) for (let y = 0; y < w.H; y++) for (let x = 0; x < w.W; x++) if (w.m[y * w.W + x] === 7) w.m[y * w.W + x] = 0;
+      }
+      if (!dead) { p.ev = 0; seenA(p); }
     }
   }
-  return { w, cells, states: seen.size };
+  return { rooms: [...rooms], n: seen.size, cel: [...cel], ents: w.ents.map(e => cel.has(e.y * w.W + e.x) || cel.has(e.y * w.W + e.x - 1) || cel.has(e.y * w.W + e.x + 1)), w };
 }
-if (process.argv[2]) {
-  const n = +process.argv[2], { w, cells, states } = explore(n), near = e => { for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) if (cells[(e.y + y) * w.W + e.x + x]) return true; return false; };
-  const rooms = w.rooms.filter(r => { for (let y = 2; y < r.h - 2; y++) for (let x = 2; x < r.w - 2; x++) if (cells[(r.y + y) * w.W + r.x + x] & 2) return true; return false; }).map(r => r.id);
-  const out = { n, states, rooms, ents: w.ents.filter(near).map(e => `${e.t}@${e.room}${e.i ?? e.id ?? ''}`) }; console.log(JSON.stringify(out));
-  if (process.argv[3] === '--mapa') { const r0 = w.rooms.find(r => r.id === process.argv[4]); for (let y = r0.y; y < r0.y + r0.h; y++) { let s = String(y - r0.y).padStart(2) + ' '; for (let x = r0.x; x < r0.x + r0.w; x++) { const v = w.m[y * w.W + x], e = w.ents.find(e => e.x === x && e.y === y); s += e ? e.t[0].toUpperCase() : v ? '·#=^%*#Do||?S'[v] : cells[y * w.W + x] & 2 ? '_' : cells[y * w.W + x] ? '.' : ' '; } console.log(s); } }
-} else {
-  const { execFile } = require('child_process'), assert = require('assert');
-  Promise.all([0, 1, 2, 3, 4].map(n => new Promise((ok, no) => execFile('node', [__filename, String(n)], { maxBuffer: 1e7 }, (e, o) => e ? no(e) : ok(JSON.parse(o)))))).then(R => {
-    const want = [['claro', 'sendero', 'copas', 'nido', 'tronco', 'puerta', 'jardin', 'panal'], ['dunas', 'templo', 'sol', 'oasis', 'reloj'], ['pozo', 'setas', 'ambar', 'lago', 'salon', 'minas', 'raigambre', 'luciernagas', 'rio', 'pantano'], ['ascenso', 'puente', 'chimenea', 'mirador', 'hormiguero', 'cripta', 'biblioteca', 'cueva', 'glaciar', 'aurora'], ['galeria', 'umbral', 'corona', 'vacio', 'pozosavia', 'hermanos', 'boveda']]; let all = [], bad = 0;
-    R.forEach((r, n) => { all = all.concat(want[n]); const miss = all.filter(x => !r.rooms.includes(x)), extra = r.rooms.filter(x => !all.includes(x)); if (miss.length || extra.length) bad++; console.log(`habilidades ${n}: ${r.rooms.length} salas, ${r.states} estados`, miss.length ? 'FALTAN ' + miss : '', extra.length ? 'SOBRAN ' + extra : ''); });
-    const ents = M.build().ents.map(e => `${e.t}@${e.room}${e.i ?? e.id ?? ''}`), no = [...new Set(ents.filter(e => !R[4].ents.includes(e)))]; if (no.length) { bad++; console.log('INALCANZABLES', no.join(' ')); }
-    for (const k of ['corazon', 'savia', 'recuerdo', 'altar', 'jefe', 'reliquia', 'reto']) console.log(k, ents.filter(e => e.startsWith(k + '@')).map(e => e.split('@')[1] + ':' + R.findIndex(r => r.ents.includes(e))).join(' '));
-    assert(!bad, 'el mapa tiene problemas'); console.log('ok: mapa completo y en orden');
-  });
-}
+if (process.argv[2]) { const R = explora(+process.argv[2]), id = process.argv[4], r = R.w.rooms.find(r => r.id === id); if (r) { const S = new Set(R.cel); for (let y = 0; y < r.h; y++) { let s = String(y).padStart(2) + ' '; for (let x = 0; x < r.w; x++) { const X = r.x + x, Y = r.y + y, v = R.w.at(X, Y), e = R.w.ents.find(e => e.x === X && e.y === Y); s += e ? e.t[0].toUpperCase() : v ? ' #=^%|#]'[v] : S.has(Y * R.w.W + X) ? '.' : ' '; } console.log(s); } } else console.log(JSON.stringify({ s: process.uptime() | 0, rooms: R.rooms, n: R.n, ents: R.ents })); }
+else Promise.all([0, 1, 2].map(l => new Promise(ok => execFile(process.execPath, ['--max-old-space-size=4000', __filename, l], { maxBuffer: 1e8 }, (e, o) => ok(e ? { rooms: [], ents: [], err: String(e).slice(0, 300) } : JSON.parse(o)))))).then(R => {
+  const E = Mundo.build().ents; let bad = 0, w = []; R.forEach((r, l) => { w.push(...WANT[l]); const f = w.filter(x => !r.rooms.includes(x)), s = r.rooms.filter(x => !w.includes(x)); if (f.length || s.length || r.err) bad = 1; console.log(`nivel ${l}: ${r.rooms.length} salas, ${r.n} estados ${f.length ? 'FALTAN ' + f : ''} ${r.s} s ${s.length ? 'SOBRAN ' + s : ''} ${r.err || ''}`); });
+  const no = E.filter((e, i) => !R[2].ents[i] && !['argolla', 'boya', 'medusa', 'pez'].includes(e.t)).map(e => `${e.t}@${e.room}`); if (no.length) bad = 1; console.log(bad ? 'MAL ' + no.join(' ') : 'ok: mapa completo y en orden', '| dones', E.map((e, i) => ['don', 'reto', 'mascara', 'filo', 'jefe'].includes(e.t) ? `${e.t}@${e.room}:${R.findIndex(r => r.ents[i])}` : '').filter(Boolean).join(' ')); process.exit(bad);
+});
