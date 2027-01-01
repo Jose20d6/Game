@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bajamar</title>
+<meta name="claude:search" content="Bajamar: hand-drawn underwater metroidvania for PC in Spanish. An octopus in a diving suit swings, grabs foes and calls the tide to flood rooms; solo or 2-player local co-op, one zone and a giant crab boss.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/bajamar.css">
+</head>
+<body>
+<main id="marco">
+  <canvas id="vista"></canvas><canvas id="hud" aria-hidden="true"></canvas>
+  <div id="lugar" aria-live="polite"></div><div id="aviso" role="status"></div><div id="premio" role="status"><b></b><span></span></div>
+  <section id="titulo" class="panel"><h1>Bajamar</h1><p class="sub">El mar se fue. Alguien tiene que llamarlo.</p><nav></nav></section>
+  <section id="pausa" class="panel oscuro" hidden><h2>Pausa</h2><nav></nav></section>
+  <section id="ayuda" class="panel oscuro" hidden><h2>Controles</h2><div id="tablas"></div><nav></nav></section>
+  <section id="mapa" class="panel oscuro" hidden><h2>Mapa</h2><canvas id="mapac" role="img" aria-label="Mapa de las salas visitadas"></canvas><p id="maptxt"></p><nav></nav></section>
+  <section id="tienda" class="panel oscuro" hidden><h2>El Ermitaño vende</h2><p id="saldo"></p><nav></nav></section>
+  <section id="fin" class="panel" hidden><h2>El agua vuelve</h2><p id="fintxt"></p><nav></nav></section>
+  <section id="dialogo" hidden><b></b><p></p></section>
+  <section id="fallo" class="panel oscuro" hidden><h2>Falta WebGL 2</h2><p>Este juego dibuja con la tarjeta gráfica. Activa la aceleración por hardware del navegador o prueba con otro.</p></section>
+</main>
+<script src="js/base.js"></script><script src="js/fisica.js"></script><script src="js/mundo.js"></script><script src="js/audio.js"></script><script src="js/gl.js"></script><script src="js/escena.js"></script><script src="js/actores.js"></script><script src="js/criaturas.js"></script><script src="js/juego.js"></script><script src="js/ui.js"></script>
+</body>
+</html>

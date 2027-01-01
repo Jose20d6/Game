@@ -16,19 +16,20 @@
   const luces = {}; function luz(c) { if (luces[c]) return luces[c]; const k = canvas(128, 128), g = k.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, rgba(c, 1)); q.addColorStop(.25, rgba(c, .45)); q.addColorStop(.6, rgba(c, .12)); q.addColorStop(1, rgba(c, 0)); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return luces[c] = k; }
   const brillo = (g, x, y, r, c, a = 1) => { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= a; g.drawImage(luz(c), x - r, y - r, r * 2, r * 2); g.restore(); };
 
-  // Entrada: dos distribuciones de teclado y mando estándar
-  const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyZ: 'jump', Space: 'jump', KeyK: 'jump', KeyX: 'atk', KeyJ: 'atk', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'dash', KeyV: 'heal', KeyI: 'heal', KeyF: 'hook', KeyO: 'hook', KeyG: 'skill', KeyU: 'skill', KeyR: 'tool', KeyY: 'tool', KeyM: 'map', Tab: 'map', Escape: 'pause', KeyP: 'pause', Enter: 'ok' };
-  const PAD = { 0: 'jump', 1: 'heal', 2: 'atk', 3: 'tool', 4: 'hook', 5: 'skill', 7: 'dash', 6: 'dash', 8: 'map', 9: 'pause', 12: 'u', 13: 'd', 14: 'l', 15: 'r' };
-  const key = {}, pad = {}, Ent = { now: {}, was: {}, bot: null, mando: 0 };
-  const hit = {}; // pulsaciones entre fotogramas: ninguna se pierde
-  addEventListener('keydown', e => { const k = KEYS[e.code]; if (!k) return; e.preventDefault(); if (!e.repeat) hit[k] = 1; key[e.code] = 1; Ent.mando = 0; });
+  // Entrada: teclado (uno o dos jugadores) y mandos estándar
+  const SOLO = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyZ: 'jump', Space: 'jump', KeyK: 'jump', KeyX: 'atk', KeyJ: 'atk', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'dash', KeyV: 'hook', KeyI: 'hook', KeyF: 'heal', KeyO: 'heal', KeyG: 'mar', KeyU: 'mar' };
+  const DUO = [{ KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', Space: 'jump', KeyF: 'atk', KeyG: 'dash', KeyH: 'hook', KeyR: 'heal', KeyT: 'mar' }, { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyM: 'jump', Numpad0: 'jump', Comma: 'atk', Numpad1: 'atk', Period: 'dash', Numpad2: 'dash', Slash: 'hook', Numpad3: 'hook', KeyL: 'heal', Numpad4: 'heal', KeyK: 'mar', Numpad5: 'mar' }];
+  const GEN = { Escape: 'pause', KeyP: 'pause', Tab: 'map', Enter: 'ok' }, PAD = { 0: 'jump', 1: 'heal', 2: 'atk', 3: 'mar', 4: 'hook', 5: 'hook', 6: 'dash', 7: 'dash', 8: 'map', 9: 'pause', 12: 'u', 13: 'd', 14: 'l', 15: 'r' };
+  const key = {}, pulso = {}, Ent = { duo: 0, mando: [0, 0], p: [{ now: {}, was: {} }, { now: {}, was: {} }], bot: [null, null] };
+  const uso = c => SOLO[c] || DUO[0][c] || DUO[1][c] || GEN[c];
+  addEventListener('keydown', e => { if (!uso(e.code) || e.target.tagName === 'INPUT') return; if (e.code !== 'Enter' || Ent.juego) e.preventDefault(); if (!e.repeat) pulso[e.code] = 1; key[e.code] = 1; });
   addEventListener('keyup', e => { delete key[e.code]; }); addEventListener('blur', () => { for (const k in key) delete key[k]; });
   Ent.poll = () => {
-    const n = {}; for (const c in key) n[KEYS[c]] = 1; for (const k in hit) { n[k] = 1; delete hit[k]; }
-    let gp = []; try { gp = navigator.getGamepads?.() || []; } catch { /* visor sin permiso de mando */ }
-    for (const p of gp) { if (!p?.connected) continue; for (const b in PAD) if (p.buttons[b]?.pressed) { n[PAD[b]] = 1; Ent.mando = 1; } const [x, y] = p.axes; if (x < -.4) n.l = 1; if (x > .4) n.r = 1; if (y < -.5) n.u = 1; if (y > .5) n.d = 1; if (p.buttons[0]?.pressed) n.ok = 1; }
-    if (Ent.bot) Object.assign(n, Ent.bot); Ent.was = Ent.now; Ent.now = n;
+    const N = [{}, {}], C = { ...key, ...pulso }; for (const k in pulso) delete pulso[k]; for (const c in C) { if (GEN[c]) N[0][GEN[c]] = 1; if (!Ent.duo) { if (SOLO[c]) N[0][SOLO[c]] = 1; } else DUO.forEach((M, i) => { if (M[c]) N[i][M[c]] = 1; }); }
+    let gp = []; try { gp = [...(navigator.getGamepads?.() || [])].filter(p => p?.connected); } catch { /* visor sin permiso de mando */ } Ent.mandos = gp.length;
+    gp.slice(0, 2).forEach((p, i) => { const n = N[Ent.duo ? (gp.length > 1 ? i : 1) : 0], k = Ent.duo ? (gp.length > 1 ? i : 1) : 0; for (const b in PAD) if (p.buttons[b]?.pressed) { n[PAD[b]] = 1; Ent.mando[k] = 1; } const [x, y] = p.axes; if (x < -.4) n.l = 1; if (x > .4) n.r = 1; if (y < -.45) n.u = 1; if (y > .45) n.d = 1; if (p.buttons[0]?.pressed) N[0].ok = 1; });
+    N.forEach((n, i) => { if (Ent.bot[i]) Object.assign(n, Ent.bot[i]); const p = Ent.p[i]; p.was = p.now; p.now = n; });
   };
-  Ent.on = k => !!Ent.now[k]; Ent.hit = k => !!Ent.now[k] && !Ent.was[k];
+  Ent.on = (k, i = 0) => !!Ent.p[i].now[k]; Ent.hit = (k, i = 0) => !!Ent.p[i].now[k] && !Ent.p[i].was[k];
   Object.assign(globalThis, { Ent, B: { VW, VH, T, TAU, clamp, mix, rnd, pick, rng, hash, hex, rgba, mixc, canvas, trazo, tinta, pincel, elip, luz, brillo, TINTA } });
 })();
